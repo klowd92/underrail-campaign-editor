@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the campaign tools share on screen: the dark theme, its control templates and the window frame. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Underrail.Campaign.UI</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Underrail.Campaign.Core\Underrail.Campaign.Core.csproj" />
+  </ItemGroup>
+
+</Project>

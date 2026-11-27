@@ -1,0 +1,498 @@
+<Window x:Class="Underrail.Campaign.Editor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Underrail Campaign Editor" Width="1680" Height="1000" MinWidth="1100" MinHeight="650"
+        Style="{StaticResource ChromeWindow}" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- ================= Toolbar ================= -->
+        <Border x:Name="Toolbar" DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="8,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="HelpButton" Style="{StaticResource ToolbarButton}" Tag="&#xE897;" Content="Help" Click="OnHelp"
+                        ToolTip="How the editor works: a step-by-step tutorial, the tools, the map legend and keyboard shortcuts (F1)"/>
+                <Button DockPanel.Dock="Right" x:Name="PackageButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Package" Click="OnPackage"
+                        ToolTip="Package the campaign for players: check it, then one zip with the campaign, the loader and install steps"/>
+                <Button DockPanel.Dock="Right" x:Name="QuestsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7BC;" Content="Quests" Click="OnQuests"
+                        ToolTip="The campaign's quests: name, journal text, experience. Triggers and dialogs start, complete and fail them."/>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="NewButton" Style="{StaticResource ToolbarButton}" Tag="&#xE710;" Content="New" Click="OnNewZone"
+                                    ToolTip="New zone: a blank map of any size, filled with a floor"/>
+                            <Button x:Name="OpenButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8E5;" Content="Open" Click="OnOpenZone"
+                                    ToolTip="Open a zone of the game or of your campaign (Ctrl+O). The Zones tab on the left lists them too."/>
+                            <Button x:Name="SaveButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74E;" Content="Save" Click="OnSave"
+                                    ToolTip="Save into the campaign folder (Ctrl+S). Game files are never changed."/>
+                            <Button x:Name="SaveAsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE792;" Content="Save as" Click="OnSaveAsNew"
+                                    ToolTip="Save a copy under a new zone name, with new ids, and register it so exits can lead to it"/>
+                            <Button x:Name="CheckButton" Style="{StaticResource ToolbarButton}" Tag="&#xE9D5;" Content="Check" Click="OnCheck"
+                                    ToolTip="List what won't work in the game: exits to missing zones or waypoints, exits and arrival points inside walls, duplicate waypoint names... The check also runs by itself after each change (Problems tab)."/>
+                        </StackPanel>
+                        <TextBlock Text="ZONE" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="UndoButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7A7;" Content="Undo" Click="OnUndo"/>
+                            <Button x:Name="RedoButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7A6;" Content="Redo" Click="OnRedo"/>
+                        </StackPanel>
+                        <TextBlock Text="EDIT" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SelectTool" Style="{StaticResource ToolToggle}" Tag="&#xE7C9;" Content="Select" GroupName="Tool" IsChecked="True" Checked="OnToolChanged"
+                                         ToolTip="Select (S): click something to inspect it, drag it to move it"/>
+                            <RadioButton x:Name="PlaceTool" Style="{StaticResource ToolToggle}" Tag="&#xE771;" Content="Paint" GroupName="Tool" Checked="OnToolChanged"
+                                         ToolTip="Paint (P): place the palette item you picked; click or drag"/>
+                            <RadioButton x:Name="EraseTool" Style="{StaticResource ToolToggle}" Tag="&#xE75C;" Content="Erase" GroupName="Tool" Checked="OnToolChanged"
+                                         ToolTip="Erase (E): click or drag to remove what is under the cursor"/>
+                            <RadioButton x:Name="ExitTool" Style="{StaticResource ToolToggle}" Tag="&#xE72A;" Content="Exit" GroupName="Tool" Checked="OnToolChanged"
+                                         ToolTip="Exit (X): drag a rectangle; stepping into it takes the player to another zone"/>
+                            <RadioButton x:Name="TriggerTool" Style="{StaticResource ToolToggle}" Tag="&#xE945;" Content="Trigger" GroupName="Tool" Checked="OnToolChanged"
+                                         ToolTip="Trigger (T): drag a rectangle; when the player steps in, it does things: set variables, start a dialog, start or finish a quest"/>
+                            <RadioButton x:Name="WaypointTool" Style="{StaticResource ToolToggle}" Tag="&#xE707;" Content="Waypoint" GroupName="Tool" Checked="OnToolChanged"
+                                         ToolTip="Waypoint (W): click to add a named spot; exits from other zones arrive at a waypoint"/>
+                        </StackPanel>
+                        <TextBlock Text="TOOLS" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox x:Name="MixFloorsBox" Style="{StaticResource OptionToggle}" Tag="&#xE8B1;" Content="Mix floors" IsChecked="True"
+                                      ToolTip="Painted floors get one of their variants at random, so a large floor doesn't repeat one tile. Off: the first variant (F changes a placed one)."/>
+                            <CheckBox x:Name="ConnectWallsBox" Style="{StaticResource OptionToggle}" Tag="&#xE8A1;" Content="Join walls" IsChecked="True"
+                                      ToolTip="Walls pick their shape from their neighbours (corners, ends), as in the game's own editor"/>
+                            <CheckBox x:Name="OverlaysBox" Style="{StaticResource OptionToggle}" Tag="&#xE81E;" Content="Markers" IsChecked="True" Click="OnOverlaysChanged"
+                                      ToolTip="Show exits, triggers, waypoints and NPC names on the map"/>
+                            <CheckBox x:Name="LayerBox" Style="{StaticResource OptionToggle}" Tag="&#xE716;" Content="NPCs" IsChecked="True" Click="OnRebuild"
+                                      ToolTip="Show the zone's layer: NPCs, doors, containers"/>
+                            <CheckBox x:Name="EditorOnlyBox" Style="{StaticResource OptionToggle}" Tag="&#xE7B3;" Content="Hidden" Click="OnRebuild"
+                                      ToolTip="Show sprites the game hides: editor-only markers, and the game editor's meta tiles (Floor\MetaTiles, grey with a red edge: tiles nobody can walk on that you see through to what lies below)"/>
+                        </StackPanel>
+                        <TextBlock Text="VIEW" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="WallViewButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8A1;" Content="Walls" Click="OnWallView"
+                                    ToolTip="Walls (V): as in the game, see-through, or cut away around the mouse. See-through and cut-away walls let clicks through to what lies behind them. Only the editor's view changes."/>
+                            <Grid>
+                                <Button x:Name="ShowButton" Style="{StaticResource ToolbarButton}" Tag="&#xE71C;" Content="Show" Click="OnShowMenu"
+                                        ToolTip="Show or hide kinds of things: floors, ground things (rugs, hatches, decals), walls, objects, creatures. Hidden things can't be clicked. Only the editor's view changes."/>
+                                <Popup x:Name="ShowPopup" PlacementTarget="{Binding ElementName=ShowButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                                    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                                        <StackPanel>
+                                            <CheckBox x:Name="ShowFloors" Tag="Floor" Content="Floors" IsChecked="True" Checked="OnShowKind" Unchecked="OnShowKind" Margin="0,2"/>
+                                            <CheckBox x:Name="ShowGround" Tag="Ground" Content="Ground things (rugs, hatches, decals)" IsChecked="True" Checked="OnShowKind" Unchecked="OnShowKind" Margin="0,2"/>
+                                            <CheckBox x:Name="ShowWalls" Tag="Wall" Content="Walls" IsChecked="True" Checked="OnShowKind" Unchecked="OnShowKind" Margin="0,2"/>
+                                            <CheckBox x:Name="ShowObjects" Tag="Object" Content="Objects (furniture, doors, containers)" IsChecked="True" Checked="OnShowKind" Unchecked="OnShowKind" Margin="0,2"/>
+                                            <CheckBox x:Name="ShowCreatures" Tag="Creature" Content="Creatures and NPCs" IsChecked="True" Checked="OnShowKind" Unchecked="OnShowKind" Margin="0,2"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock Text="SEE THROUGH" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="ZoomOutButton" Style="{StaticResource ToolbarButton}" Tag="&#xE71F;" Content="Out" Click="OnZoomOut" ToolTip="Zoom out (mouse wheel)"/>
+                            <Button x:Name="ZoomInButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8A3;" Content="In" Click="OnZoomIn" ToolTip="Zoom in (mouse wheel)"/>
+                            <Button x:Name="ZoomFitButton" Style="{StaticResource ToolbarButton}" Tag="&#xE9A6;" Content="Fit" Click="OnZoomFit" ToolTip="Fit the whole area in the window"/>
+                            <TextBlock x:Name="ZoomText" Text="50%" Width="44" VerticalAlignment="Center" TextAlignment="Center" Foreground="{StaticResource Dim}"/>
+                        </StackPanel>
+                        <TextBlock Text="ZOOM" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <ComboBox x:Name="AreaBox" Width="150" SelectionChanged="OnAreaChanged" ToolTip="A zone can have several areas (floors of a building); pick one to edit"/>
+                        <TextBlock Text="AREA" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= Status bar ================= -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" x:Name="StatusCampaign" Foreground="{StaticResource Dim}" Margin="16,0,0,0"/>
+                <TextBlock DockPanel.Dock="Right" x:Name="StatusTile" Foreground="{StaticResource Accent}" Margin="16,0,0,0" FontFamily="Consolas"/>
+                <TextBlock x:Name="Status" Text="Loading the game…" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330" MinWidth="240"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="340" MinWidth="260"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ================= Left: Palette / Zones / Markers ================= -->
+            <TabControl x:Name="LeftTabs" Grid.Column="0">
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE771;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Palette"/></StackPanel>
+                    </TabItem.Header>
+                    <DockPanel Margin="8">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBox x:Name="PaletteSearch" TextChanged="OnPaletteSearch" Padding="26,4,4,4" ToolTip="Filter by name, path, category or sprite"/>
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ListBox DockPanel.Dock="Top" x:Name="PaletteCategories" SelectionChanged="OnPaletteSearch" BorderThickness="0" Background="Transparent" Margin="0,0,0,6">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        </ListBox>
+                        <!-- Selected blueprint -->
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="96" Height="96" Background="#FF101216" CornerRadius="4" Margin="0,0,10,0">
+                                    <Image x:Name="PalettePreview" Stretch="Uniform" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock x:Name="PaletteTitle" Text="Nothing picked" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="PaletteInfo" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4"
+                                               Text="Click an item to paint with it. Click it again, right-click or press Esc to put it down."/>
+                                    <Button x:Name="PaletteClear" Content="Put down" Click="OnPaletteClear" HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ListBox x:Name="PaletteList" SelectionChanged="OnPaletteSelected" PreviewMouseLeftButtonDown="OnPaletteClick" PreviewMouseRightButtonDown="OnPaletteRightClick"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="40" Height="40" Background="#FF101216" CornerRadius="3" Margin="0,0,8,0">
+                                            <Grid>
+                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="2"/>
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE909;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Zones"/></StackPanel>
+                    </TabItem.Header>
+                    <DockPanel Margin="8">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="CAMPAIGN FOLDER" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="&#xE8DA;" FontFamily="{StaticResource IconFont}" Click="OnBrowseCampaign" ToolTip="Choose the campaign folder" Padding="8,5"/>
+                                    <TextBox x:Name="CampaignBox" LostFocus="OnCampaignChanged"
+                                             ToolTip="Where saving writes. The game loads every folder in &lt;game&gt;\Campaigns when started with the campaigns shortcut."/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBox x:Name="ZoneSearch" TextChanged="OnZoneSearch" Padding="26,4,4,4" ToolTip="Filter by zone name or place (junkyard, core city, cc10...)"/>
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Top" x:Name="ZoneCount" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,4" TextWrapping="Wrap" Text="Double-click a zone to open it."/>
+                        <ListBox x:Name="ZoneList" MouseDoubleClick="OnZoneListOpen" KeyDown="OnZoneListKey" VirtualizingPanel.IsVirtualizing="True">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{Binding BadgeBrush}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Source}" FontSize="10" Foreground="#FF16181C"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding DisplayName}" Foreground="{StaticResource Dim}" FontSize="11"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE707;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Markers"/></StackPanel>
+                    </TabItem.Header>
+                    <DockPanel Margin="8">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Border DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="2" Background="{StaticResource ExitBrush}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                    <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Exit"/><Run Foreground="{StaticResource Dim}" Text=" — stepping in takes the player to a waypoint in another zone. Make them with the Exit tool."/></TextBlock>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Border DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="2" Background="{StaticResource TriggerBrush}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                    <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Trigger"/><Run Foreground="{StaticResource Dim}" Text=" — does something when someone is inside: script triggers set variables, start a dialog or a quest (Trigger tool); guarded areas turn guards hostile; the game's random events and others can be moved, resized or deleted."/></TextBlock>
+                                </DockPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="7" Background="{StaticResource WaypointBrush}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                    <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Waypoint"/><Run Foreground="{StaticResource Dim}" Text=" — a named spot; it never triggers anything. Exits arrive at waypoints, NPCs patrol between them, scripts move people to them."/></TextBlock>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock DockPanel.Dock="Bottom" x:Name="ZoneDetails" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" Margin="0,8,0,0"/>
+                        <ListBox x:Name="MarkerList" SelectionChanged="OnMarkerSelected">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="2" Background="{Binding Brush}" Margin="0,4,8,0" VerticalAlignment="Top"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Dim}" FontSize="11"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem x:Name="ProblemsTab">
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Problems"/>
+                            <Border x:Name="ProblemCountBadge" Style="{StaticResource Badge}" Background="{StaticResource DangerBrush}" Margin="6,0,0,0" Padding="5,0" Visibility="Collapsed">
+                                <TextBlock x:Name="ProblemCount" FontSize="10" FontWeight="SemiBold" Foreground="#FF16181C"/>
+                            </Border>
+                        </StackPanel>
+                    </TabItem.Header>
+                    <DockPanel Margin="8">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock x:Name="ProblemsSummary" FontWeight="SemiBold" TextWrapping="Wrap" Text="Open a zone to check it."/>
+                                <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                                           Text="Errors break the game (an exit that goes nowhere); warnings are probably mistakes. Click one to go to it. The list follows your edits."/>
+                            </StackPanel>
+                        </Border>
+                        <ListBox x:Name="ProblemList" SelectionChanged="OnProblemSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" Foreground="{Binding Brush}" FontSize="14" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Where}" Foreground="{StaticResource Dim}" FontSize="11"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Map ================= -->
+            <Grid Grid.Column="2" Background="#FF0E1013">
+                <ScrollViewer x:Name="MapScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnMapWheel">
+                    <Grid x:Name="MapHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Grid.LayoutTransform>
+                            <ScaleTransform x:Name="MapScale" ScaleX="0.5" ScaleY="0.5"/>
+                        </Grid.LayoutTransform>
+                        <Image x:Name="MapImage" Stretch="None" RenderOptions.BitmapScalingMode="LowQuality"/>
+                        <Canvas x:Name="Overlay" IsHitTestVisible="False"/>
+                        <Canvas x:Name="InputLayer" Background="Transparent"
+                                MouseMove="OnMapMouseMove" MouseLeftButtonDown="OnMapLeftDown" MouseLeftButtonUp="OnMapLeftUp"
+                                MouseRightButtonDown="OnPanStart" MouseRightButtonUp="OnPanEnd" MouseLeave="OnMapLeave"/>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Tool hint: what the current tool does -->
+                <Border x:Name="HintBar" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" Background="#F51E2127" CornerRadius="6"
+                        BorderBrush="{StaticResource Accent}" BorderThickness="3,0,0,0" Padding="12,8" MaxWidth="620" IsHitTestVisible="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" x:Name="HintIcon" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{StaticResource Accent}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <TextBlock x:Name="HintTitle" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ToolHint" Foreground="#FFD0D4DA" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Legend -->
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="12,12,12,24" Background="#E61E2127" CornerRadius="6" Padding="10,6" IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="12" Height="12" CornerRadius="2" Background="{StaticResource ExitBrush}" Margin="0,0,5,0"/><TextBlock Text="Exit" FontSize="11" Margin="0,0,14,0"/>
+                        <Border Width="12" Height="12" CornerRadius="2" Background="{StaticResource TriggerBrush}" Margin="0,0,5,0"/><TextBlock Text="Trigger" FontSize="11" Margin="0,0,14,0"/>
+                        <Border Width="12" Height="12" CornerRadius="6" Background="{StaticResource WaypointBrush}" Margin="0,0,5,0"/><TextBlock Text="Waypoint" FontSize="11" Margin="0,0,14,0"/>
+                        <Border Width="12" Height="12" CornerRadius="2" BorderBrush="Cyan" BorderThickness="2" Margin="0,0,5,0"/><TextBlock Text="Selection" FontSize="11"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Empty state -->
+                <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                    <Image Source="/Assets/app.ico" Width="72" Height="72" Opacity="0.85"/>
+                    <TextBlock Text="Underrail Campaign Editor" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+                    <TextBlock x:Name="EmptyText" Text="Loading the game…" Foreground="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Click="OnNewZone" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="New zone"/></StackPanel></Button>
+                        <Button Click="OnShowZones" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="Open a zone"/></StackPanel></Button>
+                        <Button Click="OnHelp" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="Tutorial"/></StackPanel></Button>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Right: Inspector ================= -->
+            <Border Grid.Column="4" Background="{StaticResource Surface}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <TextBlock Text="INSPECTOR" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Border x:Name="KindBadge" Style="{StaticResource Badge}" Background="{StaticResource BorderBrush}" Margin="0,0,0,6">
+                                    <TextBlock x:Name="KindText" Text="NOTHING SELECTED" FontSize="10" FontWeight="SemiBold" Foreground="#FF16181C"/>
+                                </Border>
+                                <TextBlock x:Name="SelectionTitle" Text="Click something on the map with the Select tool." TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="SelectionExplain" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Entity -->
+                        <StackPanel x:Name="EntityPanel" Visibility="Collapsed">
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                <TextBlock Text="Name" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="NameBox" Grid.Column="1" Grid.ColumnSpan="3" Margin="2" KeyDown="OnFieldKey"/>
+                                <TextBlock Grid.Row="1" Text="x, y, height" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="LocX" Grid.Row="1" Grid.Column="1" Margin="2" KeyDown="OnFieldKey"/>
+                                <TextBox x:Name="LocY" Grid.Row="1" Grid.Column="2" Margin="2" KeyDown="OnFieldKey"/>
+                                <TextBox x:Name="LocZ" Grid.Row="1" Grid.Column="3" Margin="2" KeyDown="OnFieldKey"/>
+                                <TextBlock Grid.Row="2" Text="Frame" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="FrameX" Grid.Row="2" Grid.Column="1" Margin="2" KeyDown="OnFieldKey"/>
+                                <TextBox x:Name="FrameY" Grid.Row="2" Grid.Column="2" Margin="2" KeyDown="OnFieldKey"/>
+                            </Grid>
+                            <!-- Doors and containers: owner, lock, contents, opening (MainWindow.Objects.cs) -->
+                            <StackPanel x:Name="ObjectFields"/>
+                            <TextBlock Text="DETAILS" Style="{StaticResource SectionTitle}" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="SelectionDetails" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11"/>
+                        </StackPanel>
+
+                        <!-- Trigger / exit -->
+                        <StackPanel x:Name="TriggerPanel" Visibility="Collapsed">
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                <TextBlock Text="Name" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="TriggerName" Grid.Column="1" Grid.ColumnSpan="2" Margin="2" KeyDown="OnTriggerKey"/>
+                                <TextBlock Grid.Row="1" Text="Tile x, y" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="TriggerX" Grid.Row="1" Grid.Column="1" Margin="2" KeyDown="OnTriggerKey"/>
+                                <TextBox x:Name="TriggerY" Grid.Row="1" Grid.Column="2" Margin="2" KeyDown="OnTriggerKey"/>
+                                <TextBlock Grid.Row="2" Text="Width, height" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="TriggerW" Grid.Row="2" Grid.Column="1" Margin="2" KeyDown="OnTriggerKey"/>
+                                <TextBox x:Name="TriggerH" Grid.Row="2" Grid.Column="2" Margin="2" KeyDown="OnTriggerKey"/>
+                            </Grid>
+                            <StackPanel x:Name="ExitFields">
+                                <TextBlock Text="LEADS TO" Style="{StaticResource SectionTitle}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                    <TextBlock Text="Zone" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="ExitZone" Grid.Column="1" Margin="2" IsEditable="True" IsTextSearchEnabled="True"
+                                              SelectionChanged="OnExitZoneChanged" LostFocus="OnExitZoneLostFocus"/>
+                                    <TextBlock Grid.Row="1" Text="Waypoint" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="ExitWaypoint" Grid.Row="1" Grid.Column="1" Margin="2" IsEditable="True"/>
+                                </Grid>
+                                <Button x:Name="ExitApply" Content="Apply destination" IsDefault="False" Click="OnExitApply" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="TriggerInfoPanel" Visibility="Collapsed">
+                                <TextBlock Text="WHAT IT DOES" Style="{StaticResource SectionTitle}" Margin="0,8,0,4"/>
+                                <TextBlock x:Name="TriggerInfo" TextWrapping="Wrap"/>
+                                <!-- Guarded areas: who guards it, against whom (MainWindow.Objects.cs) -->
+                                <StackPanel x:Name="GuardFields" Margin="0,8,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="ScriptFields" Visibility="Collapsed">
+                                <Button x:Name="ToGuardedButton" Content="Make it a guarded area instead" Click="OnMakeGuarded" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        ToolTip="A guarded area: when the player is inside it, NPCs of the factions you pick who see them turn hostile. Only for a trigger without requirements or jobs yet."/>
+                                <TextBlock Text="WHEN" Style="{StaticResource SectionTitle}" Margin="0,8,0,4"/>
+                                <CheckBox x:Name="RepeatBox" Content="Every time (else only the first time)" Click="OnScriptFlags"
+                                          ToolTip="Off: it switches itself off for good the first time it does something. With things to do on entering, its things on leaving never happen: tick this for those."/>
+                                <CheckBox x:Name="PlayerOnlyBox" Content="Only the player sets it off" Click="OnScriptFlags" Margin="0,4,0,0"
+                                          ToolTip="Off: any character walking in sets it off"/>
+                                <TextBlock Text="ONLY IF" Style="{StaticResource SectionTitle}" Margin="0,12,0,4"/>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ItemsControl x:Name="ScriptConditionList"/>
+                                        <CheckBox x:Name="ScriptAnyOfBox" Content="Any one of these is enough (else: all of them)" Click="OnScriptAnyOf" Margin="0,4,0,0"/>
+                                        <TextBlock Text="Add a requirement:" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                        <StackPanel x:Name="ScriptConditionMaker"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="WHEN ENTERED, DO" Style="{StaticResource SectionTitle}" Margin="0,12,0,4"/>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ItemsControl x:Name="EnterJobList"/>
+                                        <TextBlock Text="Add:" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                        <StackPanel x:Name="EnterJobMaker"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="WHEN LEFT, DO" Style="{StaticResource SectionTitle}" Margin="0,12,0,4"/>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ItemsControl x:Name="LeaveJobList"/>
+                                        <TextBlock Text="Add:" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                        <StackPanel x:Name="LeaveJobMaker"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
+                                       Text="Arrow keys move it, Shift+arrows resize it, Enter in a field applies it."/>
+                        </StackPanel>
+
+                        <!-- Waypoint -->
+                        <StackPanel x:Name="WaypointPanel" Visibility="Collapsed">
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                <TextBlock Text="Name" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="WaypointName" Grid.Column="1" Grid.ColumnSpan="3" Margin="2" KeyDown="OnWaypointKey"/>
+                                <TextBlock Grid.Row="1" Text="x, y, height" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="WaypointX" Grid.Row="1" Grid.Column="1" Margin="2" KeyDown="OnWaypointKey"/>
+                                <TextBox x:Name="WaypointY" Grid.Row="1" Grid.Column="2" Margin="2" KeyDown="OnWaypointKey"/>
+                                <TextBox x:Name="WaypointZ" Grid.Row="1" Grid.Column="3" Margin="2" KeyDown="OnWaypointKey"/>
+                                <TextBlock Grid.Row="2" Text="Facing" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <ComboBox x:Name="WaypointDirection" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Margin="2" SelectionChanged="OnWaypointDirection"/>
+                            </Grid>
+                            <TextBlock Text="USED BY" Style="{StaticResource SectionTitle}" Margin="0,8,0,4"/>
+                            <TextBlock x:Name="WaypointInfo" TextWrapping="Wrap"/>
+                            <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,8,0,4"
+                                       Text="Exits name the waypoint they arrive at, so keep names unique and meaningful (FromNorth, FromCity...). Arrow keys or dragging move it."/>
+                        </StackPanel>
+
+                        <Button x:Name="DeleteButton" Click="OnDelete" HorizontalAlignment="Left" Margin="0,10,0,0" IsEnabled="False">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource DangerBrush}" Margin="0,2,8,0"/>
+                                <TextBlock Text="Delete (Del)"/>
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Text="ON THIS TILE" Style="{StaticResource SectionTitle}" Margin="0,18,0,6"/>
+                        <ListBox x:Name="TileList" Height="160" SelectionChanged="OnTileListSelected"/>
+                        <TextBlock x:Name="TileMarkerTitle" Text="MARKERS ON THIS TILE" Style="{StaticResource SectionTitle}" Margin="0,12,0,6"/>
+                        <TextBlock x:Name="TileMarkerNone" Text="No exit, trigger or waypoint here. Click a tile on the map to list them; click one to inspect it (or Alt+click it on the map)."
+                                   Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11"/>
+                        <ListBox x:Name="TileMarkerList" MaxHeight="120" SelectionChanged="OnTileListSelected" Visibility="Collapsed"
+                                 ToolTip="Exits, triggers and waypoints on the clicked tile: click one to inspect and change it"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

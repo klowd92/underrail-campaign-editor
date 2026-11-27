@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Underrail.Campaign.Core/Underrail.Campaign.Core.csproj" />
+    <Project Path="src/Underrail.Campaign.Editor/Underrail.Campaign.Editor.csproj" />
+    <Project Path="src/Underrail.Campaign.Npcs/Underrail.Campaign.Npcs.csproj" />
+    <Project Path="src/Underrail.Campaign.Plugin/Underrail.Campaign.Plugin.csproj" />
+    <Project Path="src/Underrail.Campaign.Studio/Underrail.Campaign.Studio.csproj" />
+    <Project Path="src/Underrail.Campaign.Tool/Underrail.Campaign.Tool.csproj" />
+    <Project Path="src/Underrail.Campaign.UI/Underrail.Campaign.UI.csproj" />
+  </Folder>
+</Solution>

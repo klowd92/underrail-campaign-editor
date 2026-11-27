@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+__pycache__/
+# Generated from the decompiled game source by tools/model.py
+tools/model.json
+# Generated campaign output (contains data derived from the user's game files)
+out/

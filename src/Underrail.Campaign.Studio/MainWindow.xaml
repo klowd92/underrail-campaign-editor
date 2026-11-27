@@ -1,0 +1,324 @@
+<Window x:Class="Underrail.Campaign.Studio.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Underrail Asset Studio" Width="1500" Height="940" MinWidth="1100" MinHeight="650"
+        Style="{StaticResource ChromeWindow}" WindowStartupLocation="CenterScreen" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+    <DockPanel>
+        <!-- ================= Toolbar ================= -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="8,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Tag="&#xE897;" Content="Help" Click="OnHelp"
+                        ToolTip="How the studio works: making objects, floors and walls, anchors, what blocks (F1)"/>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="ImportButton" Style="{StaticResource ToolbarButton}" Tag="&#xEB9F;" Content="Image" Click="OnNewFromImage"
+                                    ToolTip="New palette item from your own picture (PNG): an object, a floor or a wall"/>
+                            <Button x:Name="GameSpriteButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Game sprite" Click="OnNewFromGameSprite"
+                                    ToolTip="New palette item from one of the game's sprites, with your own name and rules (e.g. a rock you can walk through)"/>
+                        </StackPanel>
+                        <TextBlock Text="NEW" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SaveButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74E;" Content="Save" Click="OnSave"
+                                    ToolTip="Write the item into the campaign (Ctrl+S): the map editor's palette lists it at once"/>
+                            <Button x:Name="CopyButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8C8;" Content="Copy" Click="OnCopy"
+                                    ToolTip="A new item from this one, with its own file id (an item's id is fixed once saved, because zones refer to it)"/>
+                            <Button x:Name="RevertButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7A7;" Content="Revert" Click="OnRevert"
+                                    ToolTip="Forget the changes since the last save"/>
+                            <Button x:Name="DeleteButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74D;" Content="Delete" Click="OnDelete"
+                                    ToolTip="Delete the item's files from the campaign"/>
+                        </StackPanel>
+                        <TextBlock Text="ITEM" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox x:Name="GuidesBox" Style="{StaticResource OptionToggle}" Tag="&#xE80A;" Content="Guides" IsChecked="True" Click="OnViewChanged"
+                                      ToolTip="Show the item's tiles (amber) and the tile box its anchor refers to (dashed)"/>
+                            <CheckBox x:Name="BarrelBox" Style="{StaticResource OptionToggle}" Tag="&#xE7B8;" Content="Barrel" IsChecked="True" Click="OnViewChanged"
+                                      ToolTip="Put one of the game's barrels next to an object, for scale"/>
+                        </StackPanel>
+                        <TextBlock Text="VIEW" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <ComboBox x:Name="FloorBox" Width="170" SelectionChanged="OnViewChanged" ToolTip="The floor the preview stands on"/>
+                        <TextBlock Text="PREVIEW FLOOR" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource ToolbarButton}" Tag="&#xE71F;" Content="Out" Click="OnZoomOut" ToolTip="Zoom out (mouse wheel)"/>
+                            <Button Style="{StaticResource ToolbarButton}" Tag="&#xE8A3;" Content="In" Click="OnZoomIn" ToolTip="Zoom in (mouse wheel)"/>
+                            <TextBlock x:Name="ZoomText" Text="100%" Width="44" VerticalAlignment="Center" TextAlignment="Center" Foreground="{StaticResource Dim}"/>
+                        </StackPanel>
+                        <TextBlock Text="ZOOM" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= Status bar ================= -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" x:Name="StatusCampaign" Foreground="{StaticResource Dim}" Margin="16,0,0,0"/>
+                <TextBlock x:Name="Status" Text="Loading the game…" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290" MinWidth="220"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="350" MinWidth="280"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ================= Left: campaign and its items ================= -->
+            <DockPanel Grid.Column="0" Margin="8">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="CAMPAIGN FOLDER" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="&#xE8DA;" FontFamily="{StaticResource IconFont}" Click="OnBrowseCampaign" ToolTip="Choose the campaign folder" Padding="8,5"/>
+                            <TextBox x:Name="CampaignBox" LostFocus="OnCampaignChanged"
+                                     ToolTip="Where items are saved; the map editor uses the same folder"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock DockPanel.Dock="Top" Text="YOUR PALETTE ITEMS" Style="{StaticResource SectionTitle}" Margin="0,10,0,4"/>
+                <TextBlock DockPanel.Dock="Top" x:Name="ItemCount" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <ListBox x:Name="ItemList" SelectionChanged="OnItemSelected">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="44" Height="44" Background="#FF101216" CornerRadius="3" Margin="0,0,8,0">
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="2"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Preview ================= -->
+            <Grid Grid.Column="2" Background="#FF0E1013">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <ScrollViewer x:Name="PreviewScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnPreviewWheel">
+                    <Grid x:Name="PreviewHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid.LayoutTransform>
+                            <ScaleTransform x:Name="PreviewScale" ScaleX="1" ScaleY="1"/>
+                        </Grid.LayoutTransform>
+                        <Image x:Name="PreviewImage" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        <Canvas x:Name="Guides" IsHitTestVisible="False"/>
+                        <Canvas x:Name="InputLayer" Background="Transparent" Cursor="SizeAll"
+                                MouseLeftButtonDown="OnPreviewDown" MouseMove="OnPreviewMove" MouseLeftButtonUp="OnPreviewUp"/>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Hint -->
+                <Border x:Name="HintBar" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" Background="#E61E2127" CornerRadius="6"
+                        BorderBrush="{StaticResource Accent}" BorderThickness="3,0,0,0" Padding="12,8" MaxWidth="560" IsHitTestVisible="False">
+                    <StackPanel>
+                        <TextBlock x:Name="HintTitle" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="HintText" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Empty state -->
+                <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
+                    <Image Source="/Assets/app.ico" Width="72" Height="72" Opacity="0.85"/>
+                    <TextBlock Text="Underrail Asset Studio" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+                    <TextBlock x:Name="EmptyText" Text="Loading the game…" Foreground="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Click="OnNewFromImage" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB9F;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="From an image"/></StackPanel></Button>
+                        <Button Click="OnNewFromGameSprite" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7B8;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="From a game sprite"/></StackPanel></Button>
+                        <Button Click="OnHelp" Padding="14,7"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" FontFamily="{StaticResource IconFont}" Margin="0,2,8,0"/><TextBlock Text="Guide"/></StackPanel></Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Frames -->
+                <Border Grid.Row="1" x:Name="FramePanel" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="8,6" Visibility="Collapsed">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" x:Name="FrameTitle" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                        <ListBox x:Name="FrameList" SelectionChanged="OnFrameSelected" Height="96" BorderThickness="0" Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="64">
+                                        <Border Width="60" Height="60" Background="#FF101216" CornerRadius="3">
+                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="2"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontSize="10" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </Grid>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Right: properties ================= -->
+            <Border Grid.Column="4" Background="{StaticResource Surface}">
+                <Grid>
+                <TextBlock x:Name="InspectorEmpty" Margin="16" TextWrapping="Wrap" Foreground="{StaticResource Dim}"
+                           Text="Pick one of your items on the left, make a new one with Image or Game sprite, or drop PNG files onto this window."/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Inspector" Margin="12" Visibility="Collapsed">
+                        <TextBlock Text="WHAT IT IS" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="KindObject" Style="{StaticResource ToolToggle}" Tag="&#xE7B8;" Content="Object" GroupName="Kind" Checked="OnKindChanged"
+                                         ToolTip="Scenery standing on one tile or more: furniture, machines, rocks, debris"/>
+                            <RadioButton x:Name="KindFloor" Style="{StaticResource ToolToggle}" Tag="&#xECA5;" Content="Floor" GroupName="Kind" Checked="OnKindChanged"
+                                         ToolTip="A floor tile: 96×48 pixels per frame; each frame is a variant"/>
+                            <RadioButton x:Name="KindWall" Style="{StaticResource ToolToggle}" Tag="&#xE8A1;" Content="Wall" GroupName="Kind" Checked="OnKindChanged"
+                                         ToolTip="A wall set: 6 × 2 frames of 96×150 that walls pick from to join their neighbours"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KindExplain" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,10"/>
+
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                <TextBlock Text="Name" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="NameBox" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="Shown in the map editor's palette"/>
+                                <TextBlock Grid.Row="1" Text="File id" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="IdBox" Grid.Row="1" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged"
+                                         ToolTip="The file name: letters, digits, _ and -. Fixed once saved (placed copies refer to it)."/>
+                                <TextBlock Grid.Row="2" Text="Group" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                <TextBox x:Name="GroupBox" Grid.Row="2" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged"
+                                         ToolTip="Palette subcategory, e.g. Custom.Furniture"/>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="SPRITE" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <!-- Own image -->
+                                <StackPanel x:Name="ImageFields">
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Replace…" Click="OnReplaceImage" Padding="8,3" ToolTip="Load another PNG, keeping the settings"/>
+                                        <TextBlock x:Name="ImageInfo" Foreground="{StaticResource Dim}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <Border x:Name="TrimCard" Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource Accent}" BorderThickness="3,0,0,0" Padding="10,6" Margin="0,0,0,8" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock x:Name="TrimText" TextWrapping="Wrap" FontSize="12"/>
+                                            <Button x:Name="TrimButton" Content="Trim margins" Click="OnTrim" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <TextBlock x:Name="FramesLabel" Text="Frames" VerticalAlignment="Center" Foreground="{StaticResource Dim}" ToolTip="Columns × rows the picture is cut into"/>
+                                        <TextBox x:Name="ColumnsBox" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="Columns"/>
+                                        <TextBox x:Name="RowsBox" Grid.Column="2" Margin="2" TextChanged="OnFieldChanged" ToolTip="Rows"/>
+                                        <TextBlock x:Name="AnchorLabel" Grid.Row="1" Text="Anchor" VerticalAlignment="Center" Foreground="{StaticResource Dim}"
+                                                   ToolTip="Where the tile's 96×48 box is inside a frame (its top-left corner, in pixels)"/>
+                                        <TextBox x:Name="AnchorXBox" Grid.Row="1" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="x"/>
+                                        <TextBox x:Name="AnchorYBox" Grid.Row="1" Grid.Column="2" Margin="2" TextChanged="OnFieldChanged" ToolTip="y"/>
+                                        <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0">
+                                            <Button x:Name="AutoAnchorButton" DockPanel.Dock="Left" Content="Auto anchor" Click="OnAutoAnchor" Padding="8,3" Margin="0,0,10,0"
+                                                    ToolTip="Stand the picture on its tiles: centred, with its lowest pixels on the tiles' bottom corner"/>
+                                            <TextBlock x:Name="FrameSizeText" Foreground="{StaticResource Dim}" VerticalAlignment="Center" FontSize="11" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </Grid>
+                                    <CheckBox x:Name="FloorBlockBox" Content="Place the frames together as a block" Click="OnFloorBlock" Margin="0,8,0,0" Visibility="Collapsed"
+                                              ToolTip="Off: the frames are versions of one tile (painting picks one at random). On: one click in the map editor places them all, frame (column, row) on tile (x, y)"/>
+                                    <Border x:Name="IsoCard" Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource Accent}" BorderThickness="3,0,0,0" Padding="10,6" Margin="0,8,0,0" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock x:Name="IsoText" TextWrapping="Wrap" FontSize="12"/>
+                                            <Button Content="Make isometric floor tiles" Click="OnMakeIsometric" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"
+                                                    ToolTip="A repeating texture: each square (as set by Squares) becomes one 96×48 floor tile"/>
+                                            <TextBlock Text="Or a picture of a whole area (a map, an island, a path): spread it over several tiles, placed together as a block." TextWrapping="Wrap" FontSize="12" Margin="0,10,0,4"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBox x:Name="AreaXBox" Width="40" Text="8" TextChanged="OnAreaFieldChanged" ToolTip="Tiles along the picture's width"/>
+                                                <TextBlock Text=" × " VerticalAlignment="Center"/>
+                                                <TextBox x:Name="AreaYBox" Width="40" Text="8" TextChanged="OnAreaFieldChanged" ToolTip="Tiles along the picture's height"/>
+                                                <TextBlock Text=" tiles, keep tiles " VerticalAlignment="Center"/>
+                                                <TextBox x:Name="AreaMinBox" Width="36" Text="50" ToolTip="A tile is placed if at least this much of it (%) has picture; the rest is left empty"/>
+                                                <TextBlock Text=" % full" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="AreaFillBox" Content="Fill empty parts with the preview floor" Margin="0,6,0,0"
+                                                      ToolTip="Paints the preview floor (toolbar) under the picture's transparent parts, so edge tiles show ground instead of black"/>
+                                            <TextBlock x:Name="AreaNote" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"/>
+                                            <Button Content="Make an area" Click="OnMakeArea" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <!-- Game sprite -->
+                                <StackPanel x:Name="GameModelFields">
+                                    <TextBlock Text="The game's sprite model:" Foreground="{StaticResource Dim}" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="GameModelBox" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="OnGameModelChanged" LostFocus="OnGameModelChanged">
+                                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                    </ComboBox>
+                                    <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                                               Text="Type to search (Objects\Natural\…, Objects\Furniture\…). The game's anchor and frames are used."/>
+                                    <Button Content="Export picture…" Click="OnExportPicture" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"
+                                            ToolTip="Save this sprite's frames as a PNG: a template to draw your own over (same frame size, order and anchor)"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel x:Name="GameFields">
+                            <TextBlock Text="IN THE GAME" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <Grid x:Name="ObjectFields">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                        <TextBlock Text="Size" VerticalAlignment="Center" Foreground="{StaticResource Dim}" ToolTip="Tiles along x and y, and the height (1 = a person's height, roughly)"/>
+                                        <TextBox x:Name="SizeXBox" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="Tiles along x (towards the bottom right)"/>
+                                        <TextBox x:Name="SizeYBox" Grid.Column="2" Margin="2" TextChanged="OnFieldChanged" ToolTip="Tiles along y (towards the bottom left)"/>
+                                        <TextBox x:Name="SizeZBox" Grid.Column="3" Margin="2" TextChanged="OnFieldChanged" ToolTip="Height"/>
+                                        <TextBlock Grid.Row="1" Text="Draw order" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                        <TextBox x:Name="PriorityBox" Grid.Row="1" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged"
+                                                 ToolTip="Visual priority: among things on the same spot, higher is drawn later (on top). Empty = the game's default."/>
+                                        <CheckBox x:Name="GroundBox" Grid.Row="2" Grid.ColumnSpan="4" Content="Lies flat on the floor (rugs, puddles, debris)" Click="OnFieldChanged" VerticalAlignment="Center"
+                                                  ToolTip="Ground objects are drawn before standing ones, under people's feet"/>
+                                    </Grid>
+                                    <StackPanel x:Name="AnimationFields" Margin="0,6,0,0">
+                                        <CheckBox x:Name="AnimatedBox" Content="Animated: plays its frames in a loop" Click="OnFieldChanged"
+                                                  ToolTip="Fire, smoke, blinking lights, a turning fan: the game shows frame after frame, row by row"/>
+                                        <DockPanel x:Name="AnimationTiming" Margin="0,4,0,0">
+                                            <TextBlock DockPanel.Dock="Left" Text="ms per frame" Width="80" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                            <TextBox DockPanel.Dock="Left" x:Name="StepBox" Width="60" TextChanged="OnFieldChanged" ToolTip="How long each frame shows (the game's effects use 100–150)"/>
+                                            <CheckBox x:Name="RandomStartBox" Content="copies start apart" Margin="10,0,0,0" VerticalAlignment="Center" Click="OnFieldChanged"
+                                                      ToolTip="Each placed copy starts at another frame, so a row of torches doesn't flicker in step"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                    <TextBlock Text="What it blocks" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                    <ComboBox x:Name="BlockBox" SelectionChanged="OnBlockChanged"/>
+                                    <DockPanel Margin="0,6,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="Codes" Width="80" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                        <TextBox x:Name="CodesBox" TextChanged="OnFieldChanged" ToolTip="Tile formation codes, comma separated (see Help: What blocks)"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="BlockExplain" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <Border x:Name="ProblemCard" Background="#33F87171" BorderBrush="{StaticResource DangerBrush}" BorderThickness="3,0,0,0" Padding="10,6" Margin="0,14,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="ProblemText" TextWrapping="Wrap"/>
+                        </Border>
+                        <TextBlock x:Name="FilesText" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" Margin="0,14,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

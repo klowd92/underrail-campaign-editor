@@ -1,0 +1,14 @@
+<Application x:Class="Underrail.Campaign.Npcs.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Underrail.Campaign.UI;assembly=Underrail.Campaign.UI"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:Theme/>
+            </ResourceDictionary.MergedDictionaries>
+            <BitmapImage x:Key="AppIcon" UriSource="pack://application:,,,/Assets/app.ico"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

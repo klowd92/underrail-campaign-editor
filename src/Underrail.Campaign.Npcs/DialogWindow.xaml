@@ -1,0 +1,128 @@
+<Window x:Class="Underrail.Campaign.Npcs.DialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dialog editor — Underrail NPC Studio" Width="1500" Height="920" MinWidth="1100" MinHeight="600"
+        Style="{StaticResource ChromeWindow}" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <!-- ================= Toolbar ================= -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="8,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Tag="&#xE897;" Content="Help" Click="OnHelp" ToolTip="How dialogs work (F1)"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Tag="&#xE7BC;" Content="Quests" Click="OnQuests"
+                        ToolTip="The campaign's quests: name, journal text, experience. Start, complete or fail them with actions here."/>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource ToolbarButton}" Tag="&#xE710;" Content="New" Click="OnNew" ToolTip="A new dialog in the campaign"/>
+                            <Button x:Name="SaveButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74E;" Content="Save" Click="OnSave"
+                                    ToolTip="Save into the campaign (Ctrl+S). A game dialog saved here replaces the game's in your campaign."/>
+                            <Button x:Name="SaveAsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE792;" Content="Save as" Click="OnSaveAs" ToolTip="Save a copy under another name"/>
+                        </StackPanel>
+                        <TextBlock Text="DIALOG" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="AddReplyButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8BD;" Content="NPC says" Click="OnAddReply"
+                                    ToolTip="A new NPC line after the selected step (Ctrl+N)"/>
+                            <Button x:Name="AddAnswerButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8F2;" Content="Player says" Click="OnAddAnswer"
+                                    ToolTip="A new player answer under the selected NPC line (Ctrl+A)"/>
+                            <Button x:Name="UpButton" Style="{StaticResource ToolbarButton}" Tag="&#xE70E;" Content="Up" Click="OnUp" ToolTip="Earlier among its siblings (the first NPC line whose condition holds is said)"/>
+                            <Button x:Name="DownButton" Style="{StaticResource ToolbarButton}" Tag="&#xE70D;" Content="Down" Click="OnDown"/>
+                            <Button x:Name="UnlinkButton" Style="{StaticResource ToolbarButton}" Tag="&#xE71B;" Content="Unlink" Click="OnUnlink"
+                                    ToolTip="Remove this link only (the step stays wherever else it is linked)"/>
+                            <Button x:Name="DeleteButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74D;" Content="Delete" Click="OnDelete"
+                                    ToolTip="Remove the step from everywhere (Del)"/>
+                        </StackPanel>
+                        <TextBlock Text="STEP" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,4">
+            <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" MinWidth="200"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="460" MinWidth="360"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Dialog list -->
+            <DockPanel Grid.Column="0" Margin="8">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <TextBox x:Name="DialogSearch" TextChanged="OnDialogSearch" Padding="26,4,4,4" ToolTip="Filter by name (characters\..., campaign\...)"/>
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Text="Your campaign's dialogs first (★), then the game's. Click one to open it."/>
+                <ListBox x:Name="DialogList" SelectionChanged="OnDialogSelected" VirtualizingPanel.IsVirtualizing="True"/>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- Tree -->
+            <DockPanel Grid.Column="2" Background="#FF0E1013">
+                <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" Padding="12,8">
+                    <StackPanel>
+                        <TextBlock x:Name="DialogTitle" FontSize="16" FontWeight="SemiBold" Text="No dialog open"/>
+                        <TextBlock x:Name="DialogInfo" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"
+                                   Text="Click a dialog on the left, or press New."/>
+                    </StackPanel>
+                </Border>
+                <TreeView x:Name="Tree" Background="Transparent" BorderThickness="0" Padding="8" SelectedItemChanged="OnTreeSelected"/>
+            </DockPanel>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- Step -->
+            <Border Grid.Column="4" Background="{StaticResource Surface}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="StepPanel" Margin="12" Visibility="Collapsed">
+                        <Border x:Name="KindBadge" Style="{StaticResource Badge}" Margin="0,0,0,6">
+                            <TextBlock x:Name="KindText" FontSize="10" FontWeight="SemiBold" Foreground="#FF16181C"/>
+                        </Border>
+                        <TextBlock x:Name="KindExplain" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8"/>
+                        <TextBox x:Name="TextBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="260" VerticalScrollBarVisibility="Auto" TextChanged="OnTextChanged"/>
+                        <TextBlock x:Name="TextHint" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                                   Text="::text between double colons:: is narration. Leave an NPC line empty to make a menu: its answers show under the previous line."/>
+
+                        <TextBlock Text="SHOWN WHEN" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ItemsControl x:Name="ConditionList"/>
+                                <CheckBox x:Name="AnyOfBox" Content="Any one of these is enough (else: all of them)" Click="OnAnyOf" Margin="0,4,0,0"/>
+                                <TextBlock Text="Add a requirement:" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                <StackPanel x:Name="ConditionMaker"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="THEN" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ItemsControl x:Name="ActionList"/>
+                                <TextBlock Text="Add an action:" Foreground="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                <StackPanel x:Name="ActionMaker"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="LEADS TO" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock x:Name="LeadsText" TextWrapping="Wrap" Foreground="{StaticResource Dim}"/>
+                                <TextBlock Text="Link to a step already in the dialog (a loop back to a menu, a shared ending):" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Link" Click="OnLink" Padding="10,3" Margin="6,0,0,0"/>
+                                    <ComboBox x:Name="LinkBox"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

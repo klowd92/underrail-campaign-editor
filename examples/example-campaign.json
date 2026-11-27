@@ -1,0 +1,127 @@
+{
+  "campaign": "Example",
+  "notes": "A small campaign: an outpost with a merchant who gives a quest, a tunnel with rathounds, their den. The way in: an exit added to Sample's my_zone.",
+  "requires": ["Sample"],
+
+  "quests": [
+    { "name": "ex_rathounds", "group": "The Outpost", "classicXp": 800, "oddityXp": 2,
+      "journal": "Marta at the outpost wants the rathound den east of the tunnel found. Go through the tunnel, find the den and report back." }
+  ],
+
+  "stores": [
+    { "name": "ex_marta", "from": "cc_heidi", "restockMinutes": 1440,
+      "shipments": [
+        { "name": "Stock", "items": [ { "item": "Health Hypo", "count": 6 }, { "item": "Bandage", "count": 10 }, { "item": "weapons\\glock17", "count": 1 } ] },
+        { "name": "After the den", "when": { "var": "ex_den_found", "is": true }, "items": [ { "item": "grenades\\emp1", "count": 4 } ] }
+      ] }
+  ],
+
+  "npcs": [
+    { "id": "marta", "from": "generichumans\\junkyardcommoner", "name": "Marta", "gender": "Female", "faction": "neutral", "level": 6,
+      "dialog": "example\\marta", "store": "ex_marta",
+      "gear": { "randomGear": false, "carry": [ { "item": "SGS Credits", "count": 40 } ] } },
+    { "id": "guard", "from": "generichumans\\mutieguard", "name": "Outpost Guard", "faction": "neutral", "level": 10,
+      "dialog": "example\\guard",
+      "gear": { "randomGear": false, "wear": [ { "item": "weapons\\glock17" } ], "carry": [ { "item": "Health Hypo", "count": 2 } ] } }
+  ],
+
+  "dialogs": [
+    { "name": "example\\marta", "npc": "marta",
+      "start": [
+        { "if": { "var": "ex_den_found", "is": true }, "say": "You found the den? Then the tunnel is safe for my suppliers again.",
+          "answers": [
+            { "say": "It's done.", "if": { "var": "ex_reported", "is": false },
+              "do": [ { "completeQuest": "ex_rathounds" }, { "set": "ex_reported", "to": true }, { "giveItem": "SGS Credits", "count": 150 } ],
+              "then": { "say": "Here, for your trouble. And come see my new stock." } },
+            { "say": "Let's trade.", "do": { "trade": true } },
+            { "say": "Bye." }
+          ] },
+        { "id": "menu", "if": { "var": "ex_met", "is": true }, "say": "Need something?",
+          "answers": [
+            { "say": "About the rathounds...", "if": { "var": "ex_asked", "is": false },
+              "do": [ { "startQuest": "ex_rathounds" }, { "set": "ex_asked", "to": true } ],
+              "then": { "say": "They nest east of the tunnel. Find the den and I'll pay.", "goto": "menu" } },
+            { "say": "Let's trade.", "do": { "trade": true } },
+            { "say": "Bye." }
+          ] },
+        { "say": "::A woman in a patched coat looks up from her crates.:: A new face. I'm Marta; I sell what the tunnel lets through.",
+          "do": { "set": "ex_met", "to": true },
+          "answers": [ { "say": "Nice to meet you.", "goto": "menu" } ] }
+      ] },
+    { "name": "example\\guard", "npc": "guard",
+      "start": [
+        { "if": { "var": "ex_den_found", "is": true }, "say": "Quiet out there since you went east. Good." },
+        { "say": "Watch the tunnel. Rathounds.", "answers": [
+            { "say": "[Persuasion 30] Anything else I should know?", "if": { "skill": "Persuasion", "min": 30 },
+              "then": { "say": "Their den is past the second bend. The big one is the alpha. Don't let it flank you." } },
+            { "say": "Thanks." }
+          ] }
+      ] }
+  ],
+
+  "zones": [
+    { "name": "ex_outpost", "title": "Tunnel Outpost", "like": "cc7", "level": 4, "width": 22, "height": 18, "floor": "floor\\cavelux",
+      "light": { "start": [110, 105, 100] },
+      "paint": [ { "floor": "floor\\concretefloor", "rect": [3, 3, 8, 6] } ],
+      "walls": [
+        { "wall": "walls\\cavelux", "rect": [0, 0, 22, 18], "gaps": [[21, 8], [21, 9], [0, 8], [0, 9]] },
+        { "wall": "walls\\concretewall", "rect": [2, 2, 10, 8], "gaps": [[11, 5], [11, 6]] }
+      ],
+      "objects": [
+        { "item": "objects\\containers\\metalcrate-h", "at": [4, 4] },
+        { "item": "objects\\containers\\plasticcrateblue", "at": [5, 4] },
+        { "item": "objects\\containers\\footlocker-g-s", "at": [4, 7],
+          "owner": { "protectors": ["neutral"], "react": "seen" },
+          "contents": [ { "item": "Health Hypo", "count": 2 } ] },
+        { "item": "objects\\containers\\locker1-grey", "at": [7, 3],
+          "lock": { "skill": 15 }, "contents": [ { "item": "Health Hypo", "count": 1 } ],
+          "onOpen": { "set": "ex_locker_opened", "to": true } },
+        { "item": "objects\\containers\\footlocker-g-s", "at": [17, 14],
+          "owner": { "protectors": ["neutral"] }, "lock": { "skill": 40 }, "contents": [ { "item": "Health Hypo", "count": 3 } ],
+          "loot": [ { "category": "Ammo", "count": 2, "levels": [1, 6] } ] },
+        { "item": "objects\\lightsources\\tablelamp", "at": [9, 3] }
+      ],
+      "guarded": [ { "name": "outpost_storeroom", "rect": [15, 12, 5, 4], "guards": ["neutral"] } ],
+      "hatches": [ { "at": [4, 14], "to": "ex_den", "arrive": "from_tunnel", "lock": { "skill": 25 } } ],
+      "npcs": [ { "npc": "marta", "at": [6, 6], "facing": "East" },
+                { "npc": "guard", "at": [18, 7], "facing": "West", "patrol": { "route": ["guard_gate", "guard_store"], "wait": 8 } } ],
+      "waypoints": [ { "name": "Start", "at": [1, 8], "facing": "East" }, { "name": "from_tunnel", "at": [19, 9], "facing": "West" },
+                     { "name": "guard_gate", "at": [18, 6], "facing": "West" }, { "name": "guard_store", "at": [14, 13], "facing": "East" } ],
+      "exits": [
+        { "name": "to_tunnel", "rect": [21, 8, 1, 2], "to": "ex_tunnel", "arrive": "from_outpost" },
+        { "name": "to_my_zone", "rect": [0, 8, 1, 2], "to": "my_zone", "arrive": "Start" }
+      ] },
+
+    { "name": "ex_tunnel", "title": "Rathound Tunnel", "like": "cc7", "level": 5, "width": 30, "height": 12, "floor": "floor\\cavelux",
+      "walls": [
+        { "wall": "walls\\cavelux", "rect": [0, 0, 30, 12], "gaps": [[0, 5], [0, 6], [29, 5], [29, 6]] },
+        { "wall": "walls\\cavelux", "line": [[10, 1], [10, 7]] },
+        { "wall": "walls\\cavelux", "line": [[20, 4], [20, 10]] }
+      ],
+      "creatures": [ { "creature": "creatures\\rathound", "at": [14, 3] }, { "creature": "creatures\\rathound", "at": [24, 8] } ],
+      "waypoints": [ { "name": "from_outpost", "at": [1, 5], "facing": "East" }, { "name": "from_den", "at": [28, 6], "facing": "West" } ],
+      "exits": [
+        { "rect": [0, 5, 1, 2], "to": "ex_outpost", "arrive": "from_tunnel" },
+        { "rect": [29, 5, 1, 2], "to": "ex_den", "arrive": "from_tunnel" }
+      ],
+      "triggers": [
+        { "name": "hint", "rect": [3, 3, 2, 6], "once": true, "if": { "var": "ex_asked", "is": true },
+          "onEnter": { "set": "ex_tunnel_entered", "to": true } }
+      ] },
+
+    { "name": "ex_den", "title": "Rathound Den", "like": "cc7", "level": 6, "width": 16, "height": 16, "floor": "floor\\caveluxwithrubble",
+      "walls": [ { "wall": "walls\\cavelux", "rect": [0, 0, 16, 16], "gaps": [[0, 7], [0, 8]] } ],
+      "creatures": [ { "creature": "creatures\\rathoundalpha", "at": [11, 8] }, { "creature": "creatures\\rathound", "at": [12, 5] } ],
+      "objects": [ { "item": "objects\\utilities\\ironladder", "at": [7, 1],
+                     "use": { "name": "Climb up", "cursor": "travel", "do": { "travel": "ex_outpost", "waypoint": "Start" } } } ],
+      "waypoints": [ { "name": "from_tunnel", "at": [1, 7], "facing": "East" } ],
+      "exits": [ { "rect": [0, 7, 1, 2], "to": "ex_tunnel", "arrive": "from_den" } ],
+      "triggers": [
+        { "name": "den_found", "rect": [7, 3, 6, 10], "once": true,
+          "onEnter": [ { "set": "ex_den_found", "to": true }, { "giveItem": "Health Hypo", "count": 1 } ] }
+      ] },
+
+    { "base": "my_zone",
+      "exits": [ { "name": "to_outpost", "rect": [14, 9, 2, 3], "to": "ex_outpost", "arrive": "Start" } ] }
+  ]
+}

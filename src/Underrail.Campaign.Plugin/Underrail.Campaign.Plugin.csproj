@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Underrail.Campaign.Plugin</AssemblyName>
+    <!-- BepInEx and Harmony come from the game folder, where BepInEx is installed (see README). -->
+    <!-- Pass -p:GameDir=<game folder> for other places; the install scripts do. Steam's default first, then GOG's. -->
+    <GameDir Condition="'$(GameDir)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Underrail\BepInEx.Core.dll')">C:\Program Files (x86)\Steam\steamapps\common\Underrail</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\GOG Galaxy\Games\UnderRail</GameDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core"><HintPath>$(GameDir)\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.NET.Common"><HintPath>$(GameDir)\BepInEx.NET.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="0Harmony"><HintPath>$(GameDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,247 @@
+<Window x:Class="Underrail.Campaign.Npcs.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Underrail NPC Studio" Width="1500" Height="940" MinWidth="1100" MinHeight="650"
+        Style="{StaticResource ChromeWindow}" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- ================= Toolbar ================= -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="8,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Tag="&#xE897;" Content="Help" Click="OnHelp"
+                        ToolTip="How the NPC studio works: making an NPC, placing it, giving it a dialog (F1)"/>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="NewButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8FA;" Content="New NPC" Click="OnNew"
+                                    ToolTip="A new NPC from the game character picked in the Game characters tab (its look, stats and gear to start from)"/>
+                            <Button x:Name="SaveButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74E;" Content="Save" Click="OnSave"
+                                    ToolTip="Write the NPC into the campaign (Ctrl+S): the map editor's palette lists it"/>
+                            <Button x:Name="CopyButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8C8;" Content="Copy" Click="OnCopy"
+                                    ToolTip="A new NPC from this one, with its own file id and character id"/>
+                            <Button x:Name="RevertButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7A7;" Content="Revert" Click="OnRevert"
+                                    ToolTip="Forget the changes since the last save"/>
+                            <Button x:Name="DeleteButton" Style="{StaticResource ToolbarButton}" Tag="&#xE74D;" Content="Delete" Click="OnDelete"
+                                    ToolTip="Delete the NPC's files from the campaign"/>
+                        </StackPanel>
+                        <TextBlock Text="NPC" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolbarSeparator}"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="DialogsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8BD;" Content="Dialogs" Click="OnDialogs"
+                                    ToolTip="The dialog editor: write conversations, with conditions and actions"/>
+                            <Button x:Name="StoresButton" Style="{StaticResource ToolbarButton}" Tag="&#xE719;" Content="Stores" Click="OnStores"
+                                    ToolTip="Stores: what merchants sell (shipments of items, restocking). An NPC sells from one when its Merchant field names it."/>
+                            <Button x:Name="PackageButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Package" Click="OnPackage"
+                                    ToolTip="Package the campaign for players: check it, then one zip with the campaign, the loader and install steps"/>
+                            <Button x:Name="QuestsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7BC;" Content="Quests" Click="OnQuests"
+                                    ToolTip="The campaign's quests: name, journal text, experience. Dialogs and triggers start, complete and fail them."/>
+                        </StackPanel>
+                        <TextBlock Text="STORY" Style="{StaticResource GroupLabel}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= Status bar ================= -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" x:Name="StatusCampaign" Foreground="{StaticResource Dim}" Margin="16,0,0,0"/>
+                <TextBlock x:Name="Status" Text="Loading the game…" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" MinWidth="220"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="420" MinWidth="320"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ================= Left: campaign NPCs / game characters ================= -->
+            <DockPanel Grid.Column="0" Margin="8">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="CAMPAIGN FOLDER" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="&#xE8DA;" FontFamily="{StaticResource IconFont}" Click="OnBrowseCampaign" ToolTip="Choose the campaign folder" Padding="8,5"/>
+                            <TextBox x:Name="CampaignBox" LostFocus="OnCampaignChanged" ToolTip="Where NPCs are saved; the map editor and asset studio use the same folder"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <TabControl x:Name="LeftTabs" Margin="0,8,0,0">
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE716;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Your NPCs"/></StackPanel>
+                        </TabItem.Header>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock DockPanel.Dock="Top" x:Name="NpcCount" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <ListBox x:Name="NpcList" SelectionChanged="OnNpcSelected" DisplayMemberPath="Title"/>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8F1;" FontFamily="{StaticResource IconFont}" Margin="0,2,6,0"/><TextBlock Text="Game characters"/></StackPanel>
+                        </TabItem.Header>
+                        <DockPanel Margin="0,6,0,0">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <TextBox x:Name="GameSearch" TextChanged="OnGameSearch" Padding="26,4,4,4" ToolTip="Filter by name or folder: arena, generichumans, prototypes (the game's unique NPCs), zones (NPCs placed in a zone)"/>
+                                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                            <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                                       Text="Pick one to see it; New NPC (or double-click) starts your NPC from it: look, stats and gear."/>
+                            <ListBox x:Name="GameList" SelectionChanged="OnGameSelected" MouseDoubleClick="OnGameDoubleClick" VirtualizingPanel.IsVirtualizing="True"/>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Preview ================= -->
+            <Grid Grid.Column="2" Background="#FF0E1013">
+                <StackPanel x:Name="PreviewPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Border Background="#FF101216" CornerRadius="6" Padding="12" Margin="0,0,16,0" VerticalAlignment="Bottom">
+                            <Image x:Name="PortraitImage" Width="180" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <Border Background="#FF101216" CornerRadius="6" Padding="20" Width="260" Height="320">
+                            <Image x:Name="SpriteImage" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" VerticalAlignment="Bottom" HorizontalAlignment="Center">
+                                <Image.LayoutTransform><ScaleTransform ScaleX="2" ScaleY="2"/></Image.LayoutTransform>
+                            </Image>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="PreviewTitle" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,2"/>
+                    <TextBlock x:Name="PreviewInfo" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="560"/>
+                </StackPanel>
+
+                <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
+                    <Image Source="/Assets/app.ico" Width="72" Height="72" Opacity="0.85"/>
+                    <TextBlock Text="Underrail NPC Studio" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+                    <TextBlock x:Name="EmptyText" Text="Loading the game…" Foreground="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource Bg}"/>
+
+            <!-- ================= Right: the NPC ================= -->
+            <Border Grid.Column="4" Background="{StaticResource Surface}">
+                <Grid>
+                    <TextBlock x:Name="InspectorEmpty" Margin="16" TextWrapping="Wrap" Foreground="{StaticResource Dim}"
+                               Text="Pick one of your NPCs, or a game character in the Game characters tab and press New NPC."/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="Inspector" Margin="12" Visibility="Collapsed">
+                            <Border x:Name="ReadOnlyCard" Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource Accent}" BorderThickness="3,0,0,0" Padding="10,6" Margin="0,0,0,10">
+                                <TextBlock TextWrapping="Wrap" Text="A game character, shown as it is. New NPC makes your own NPC from it, which you can change."/>
+                            </Border>
+
+                            <TextBlock Text="WHO" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                                    <TextBlock Text="Name" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <TextBox x:Name="NameBox" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="What the player sees"/>
+                                    <TextBlock Grid.Row="1" Text="Character id" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <TextBox x:Name="CharacterIdBox" Grid.Row="1" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged"
+                                             ToolTip="How dialogs and the game's scripts refer to this person (unique, no spaces), e.g. marta"/>
+                                    <TextBlock Grid.Row="2" Text="File id" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <TextBox x:Name="FileIdBox" Grid.Row="2" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged"
+                                             ToolTip="The file name: letters, digits, _ and -. Fixed once saved (placed NPCs refer to it)."/>
+                                    <TextBlock Grid.Row="3" Text="Gender" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="GenderBox" Grid.Row="3" Grid.Column="1" Margin="2" SelectionChanged="OnFieldChanged"/>
+                                    <TextBlock Grid.Row="4" Text="Level" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <TextBox x:Name="LevelBox" Grid.Row="4" Grid.Column="1" Margin="2" TextChanged="OnFieldChanged" ToolTip="1 to 30; sets experience, hit points and what the NPC is worth"/>
+                                    <TextBlock Grid.Row="5" Text="Faction" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="FactionBox" Grid.Row="5" Grid.Column="1" Margin="2" IsEditable="True" LostFocus="OnFieldChanged" SelectionChanged="OnFieldChanged"
+                                              ToolTip="Who it sides with: neutral, protectorate, pirates... (the game's factions decide who is hostile)"/>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="LOOK" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <TextBlock Text="Body" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="ModelBox" Grid.Column="1" Margin="2" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="OnFieldChanged" LostFocus="OnFieldChanged"
+                                              ToolTip="The game's character models (type to search); the preview shows it">
+                                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="1" Text="Portrait" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                                    <ComboBox x:Name="PortraitBox" Grid.Row="1" Grid.Column="1" Margin="2" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="OnFieldChanged" LostFocus="OnFieldChanged"
+                                              ToolTip="The face in dialogs (type to search); empty: none">
+                                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                                               Text="Weapons and armour change the look in the game; the preview shows the body standing."/>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="TALK" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <ComboBox x:Name="DialogBox" IsEditable="True" IsTextSearchEnabled="True" LostFocus="OnFieldChanged" SelectionChanged="OnFieldChanged"
+                                              ToolTip="The dialog it starts when the player talks to it: a path below data\Dialogs, e.g. campaign\marta. Empty: it doesn't talk.">
+                                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                    </ComboBox>
+                                    <Button x:Name="EditDialogButton" Content="Edit dialog…" Click="OnEditDialog" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"
+                                            ToolTip="Open this NPC's dialog in the dialog editor (or make a new one)"/>
+                                    <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                                               Text="Each copy placed with the map editor starts this dialog. Your campaign's dialogs and the game's are listed."/>
+                                    <TextBlock Text="Merchant: sells from store" Foreground="{StaticResource Dim}" Margin="0,10,0,3"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Stores…" Click="OnStores" Padding="8,3" Margin="6,0,0,0" ToolTip="Make and edit stores"/>
+                                        <ComboBox x:Name="StoreBox" IsEditable="True" IsTextSearchEnabled="True" LostFocus="OnFieldChanged" SelectionChanged="OnFieldChanged"
+                                                  ToolTip="Empty: not a merchant. A store name: placed copies sell from it; give an answer of its dialog the action start trading."/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="ATTRIBUTES" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <ItemsControl x:Name="AttributeList">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Border>
+
+                            <TextBlock Text="SKILLS" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <ItemsControl x:Name="SkillList">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Border>
+
+                            <TextBlock Text="GEAR" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Wearing" Foreground="{StaticResource Dim}" Margin="0,0,0,4"/>
+                                    <StackPanel x:Name="WornList"/>
+                                    <TextBlock Text="Carrying" Foreground="{StaticResource Dim}" Margin="0,10,0,4"/>
+                                    <StackPanel x:Name="CarriedList"/>
+                                    <DockPanel x:Name="GearAddRow" Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Content="Add" Click="OnAddGear" Padding="12,3" Margin="6,0,0,0" ToolTip="Put it in the NPC's bag; Equip puts it on"/>
+                                        <TextBox x:Name="GearCountBox" DockPanel.Dock="Right" Width="44" Text="1" Margin="6,0,0,0" ToolTip="How many"/>
+                                        <ComboBox x:Name="GearItemBox" IsEditable="True" IsTextSearchEnabled="True" VirtualizingPanel.IsVirtualizing="True"
+                                                  ToolTip="Type to find an item by name: name — code (file in data\Rules\Items)">
+                                            <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                        </ComboBox>
+                                    </DockPanel>
+                                    <TextBlock Text="Random gear" Foreground="{StaticResource Dim}" Margin="0,12,0,4"/>
+                                    <StackPanel x:Name="RandomList"/>
+                                    <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"
+                                               Text="Random gear is rolled when the game first creates the NPC: the game's generators (PG, L50, SG...) with the item kind and level range they roll, worn or carried. Remove an entry to give the NPC only the gear above. What the NPC carries can be looted or stolen."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border x:Name="ProblemCard" Background="#33F87171" BorderBrush="{StaticResource DangerBrush}" BorderThickness="3,0,0,0" Padding="10,6" Margin="0,14,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="ProblemText" TextWrapping="Wrap"/>
+                            </Border>
+                            <TextBlock x:Name="FilesText" Foreground="{StaticResource Dim}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" Margin="0,14,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

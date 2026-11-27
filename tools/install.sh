@@ -7,7 +7,7 @@
 # UNDERRAIL_DIR_WSL=/mnt/d/SteamLibrary/steamapps/common/Underrail   when the game isn't found
 set -euo pipefail
 cd "$(dirname "$0")/.."
-args=()
+args=(-NoPause)
 case "${1:-}" in
   --sample) args+=(-Sample) ;;
   --remove) args+=(-Remove) ;;

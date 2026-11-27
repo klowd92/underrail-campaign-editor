@@ -48,10 +48,15 @@ loader: the installer brings it (the official
 `tools/bepinex.txt`) and sets it up, so there is nothing to install by hand.
 
 Install from a release (no build tools needed): download `UnderrailCampaignEditor-<version>.zip` from the
-[Releases](https://github.com/klowd92/underrail-campaign-editor/releases) page, unzip it anywhere, and run in that folder:
+[Releases](https://github.com/klowd92/underrail-campaign-editor/releases) page, unzip it anywhere, and right-click
+`install.ps1` > **Run with PowerShell**. The release's `README.txt` says what gets installed where and how to start; the
+release holds:
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\install.ps1
+README.txt, install.ps1, LICENSE.txt     start here; the one thing to run
+AGENT-GUIDE.md, ART-GUIDE.md, examples\, .claude\skills\   for an AI assistant started in this folder
+docs\Manual.md                           this manual
+files\                                   what install.ps1 installs: app\, plugin\, bepinex\, UnderrailSetup.ps1
 ```
 
 The release is one set of Windows programs. From WSL, run the same programs: `tools/install.sh` builds from source, or call
@@ -91,8 +96,9 @@ GOG Galaxy and `underrail.exe` start it without them). `BepInEx\LogOutput.log` l
 - **Finding out how the game works**: a decompiled copy of its code (ILSpy, dnSpy; never committed) plus `ctool tree` and
   `tools/dump.py` on its data files; RESEARCH.md records what was found.
 - **Release**: `tools/release.sh <version>` (WSL) builds `out/UnderrailCampaignEditor-<version>.zip`: the programs, the plugin,
-  BepInEx, `install.ps1`, the guides, the example and the build-campaign skill; it refuses binaries that name local folders.
-  Set the version in `Directory.Build.props` and the plugin's `[BepInPlugin]` first.
+  BepInEx, `install.ps1` at the top, `release/README.txt` (the people's readme: keep it in step with the tools), the guides,
+  the example and the build-campaign skill; it refuses binaries that name local folders and a version not set in
+  `Directory.Build.props` and the plugin's `[BepInPlugin]`.
 - **BepInEx**: the version is pinned in `tools/bepinex.txt` (URL and SHA-256); `tools/get-bepinex.ps1` puts it in
   `out\bepinex`, which the plugin compiles against and packaging bundles. To move to a newer BepInEx, change the pin, run
   `tools/setup-test.ps1`, and check `Patched ...` in the game.

@@ -7,7 +7,7 @@ description: Build an Underrail campaign (zones connected by exits, NPCs, creatu
 
 1. Read `AGENT-GUIDE.md` (the description format, commands, numbers, limits) and `examples/example-campaign.json`.
    For new pictures (floors, walls, objects) also read `ART-GUIDE.md`.
-2. Get ctool: the installed `%LOCALAPPDATA%\UnderrailCampaignEditor\ctool.exe` (tools\install.ps1), or build it
+2. Get ctool: the installed `%LOCALAPPDATA%\UnderrailCampaignEditor\ctool.exe` (installed by `install.ps1`), or, in the source, build it
    (`dotnet build UnderrailCampaign.slnx -c Release`; from WSL `"/mnt/c/Program Files/dotnet/dotnet.exe" build "$(wslpath -w
    UnderrailCampaign.slnx)" -c Release` and `chmod +x` the exe): `src/Underrail.Campaign.Tool/bin/Release/net48/ctool.exe`.
    `ctool where` prints the game folder: run ctool from that folder with Windows paths (from WSL: `wslpath -w`).
@@ -18,7 +18,7 @@ description: Build an Underrail campaign (zones connected by exits, NPCs, creatu
    Save long lists to a file and search that (`ctool palette > palette.txt`); use `grep -a`, because names like "Glöck"
    aren't UTF-8 and plain grep then treats the file as binary and prints nothing. When the description names something the
    game doesn't have (an item, a currency, a behaviour), pick the closest real one and list it for the report.
-5. Write the description in `campaigns/<Name>.json` in this repository (or where the person says), a few zones at a time,
+5. Write the description in `campaigns/<Name>.json` in the current folder (or where the person says), a few zones at a time,
    and run `ctool build <campaign folder> <json>` after each step. Fix every `ERROR` and package `Error` it prints.
 6. Render every zone (`ctool render <zone.uz> <zone_L1.uzl> <png>`) and read the PNG: closed walls, open doorways, exits
    on edges with a way back, waypoints on free floor, NPCs where described. Then `ctool cells` each zone and trace every

@@ -55,8 +55,8 @@ Features, roughly by value (for building proper maps first):
 12. A campaign-wide variable list; a dialog test player; a play-test button (postponed).
 13. Asset studio: several models on one picture, translucency (`Alpha`), edge walls around an area (prototype: `ctool floor-map`).
 
-For sharing: a release zip (`app\` tools, `plugin\`, `bepinex\`, `tools\install.ps1`, the guides, the example, the skill:
-`tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).
+For sharing: a release zip (`README.txt` for people, `install.ps1` at the top, the guides, the example, the skill;
+`files\` holds the tools, the plugin and BepInEx: `tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).
 
 ## Status and insights (2026-10-31)
 

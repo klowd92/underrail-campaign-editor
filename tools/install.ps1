@@ -1,80 +1,113 @@
-# Installs the Underrail campaign tools on Windows (no WSL needed).
-#   powershell -ExecutionPolicy Bypass -File tools\install.ps1            build (from source) or copy (from a release), install
-#   powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Sample    also regenerate Campaigns\Sample (overwrites what you saved there!)
-#   powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Remove    remove the plugin and the tools (BepInEx and campaigns stay)
-#   -GameDir <folder>   the game folder, when it isn't found (Steam libraries first, then GOG)
-# It puts the campaign loader in <game>\BepInEx\plugins\UnderrailCampaign, the editor, the asset studio, the NPC studio and
-# ctool in %LOCALAPPDATA%\UnderrailCampaignEditor with Start menu entries, and creates <game>\Campaigns. Game files are never changed.
-# BepInEx: when the game has none, the bundled one (tools\bepinex.txt) goes in; BepInEx.cfg is set to start underrail.exe; the
-# shortcut "Launch UnderRail (with campaigns)" goes in the game folder and the Start menu. A BepInEx already there is kept.
-#   -RemoveBepInEx (with -Remove)   also remove the BepInEx files this installer added
-param([string]$GameDir, [switch]$Sample, [switch]$Remove, [switch]$RemoveBepInEx)
+# Installs the Underrail campaign tools (Windows; from WSL: tools/install.sh).
+# In a release this file is install.ps1 at the top (right-click > Run with PowerShell; README.txt); in the source it's
+# tools\install.ps1 and builds first (needs the .NET SDK).
+#   install.ps1                  install, or update an installed copy
+#   install.ps1 -Remove          remove the tools and the campaign loader (campaigns and BepInEx stay)
+#   install.ps1 -Remove -RemoveBepInEx   also remove the BepInEx files this installer added (never one that was there before)
+#   install.ps1 -Sample          also regenerate Campaigns\Sample (overwrites what you saved there!)
+#   install.ps1 -GameDir "<folder with underrail.exe>"   when the game isn't found (Steam libraries first, then GOG)
+#   -NoPause                     don't wait for Enter at the end (for scripts)
+# What goes where: BepInEx (if missing) and BepInEx\config\BepInEx.cfg in the game folder; the campaign loader in
+# <game>\BepInEx\plugins\UnderrailCampaign; <game>\Campaigns (with Sample); the editor, the studios and ctool in
+# %LOCALAPPDATA%\UnderrailCampaignEditor; Start menu entries; "Launch UnderRail (with campaigns)". Game files are never changed.
+param([string]$GameDir, [switch]$Sample, [switch]$Remove, [switch]$RemoveBepInEx, [switch]$NoPause)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
 
-. (Join-Path $PSScriptRoot 'UnderrailSetup.ps1')
-$game = Find-UnderrailGame $GameDir
+# A release: files\app, files\plugin, files\bepinex, files\UnderrailSetup.ps1 next to this script. The source: this script in
+# tools\, built output under src\, BepInEx fetched into out\bepinex.
+$files = Join-Path $PSScriptRoot 'files'
+$release = Test-Path (Join-Path $files 'app\UnderrailCampaignEditor.exe')
+$root = if ($release) { $PSScriptRoot } else { Split-Path -Parent $PSScriptRoot }
+. (Join-Path $(if ($release) { $files } else { $PSScriptRoot }) 'UnderrailSetup.ps1')
+
 $tools = Join-Path $env:LOCALAPPDATA 'UnderrailCampaignEditor'
 $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-$names = @{ 'Underrail Campaign Editor' = 'UnderrailCampaignEditor.exe'; 'Underrail Asset Studio' = 'UnderrailAssetStudio.exe'; 'Underrail NPC Studio' = 'UnderrailNpcStudio.exe' }
+$names = [ordered]@{ 'Underrail Campaign Editor' = 'UnderrailCampaignEditor.exe'; 'Underrail NPC Studio' = 'UnderrailNpcStudio.exe'; 'Underrail Asset Studio' = 'UnderrailAssetStudio.exe' }
 
-if ($Remove) {
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $game 'BepInEx\plugins\UnderrailCampaign'), $tools
-    foreach ($n in $names.Keys) { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $programs "$n.lnk") }
-    Write-Host "Removed the plugin and the tools. Campaigns in $game\Campaigns are kept."
-    if ($RemoveBepInEx) { Write-Host (Remove-AddedBepInEx $game) } else { Write-Host 'BepInEx stays (-RemoveBepInEx removes what this installer added).' }
-    exit 0
-}
-Assert-GameClosed
-if (Get-Process -Name 'UnderrailCampaignEditor', 'UnderrailAssetStudio', 'UnderrailNpcStudio' -ErrorAction SilentlyContinue) { throw 'An editor or studio is running: close it first.' }
+function Install {
+    $game = Find-UnderrailGame $GameDir
+    Write-Host "Underrail: $game"
 
-# From a release: prebuilt files in app\ and plugin\, BepInEx in bepinex\. From source: fetch BepInEx (checked), build.
-$release = Test-Path (Join-Path $root 'app\UnderrailCampaignEditor.exe')
-if ($release) {
-    $app = Join-Path $root 'app'; $plugin = Join-Path $root 'plugin\Underrail.Campaign.Plugin.dll'; $payload = Join-Path $root 'bepinex'
-} else {
-    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Building from source needs the .NET SDK (dotnet), or use a release.' }
-    $payload = Join-Path $root 'out\bepinex'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'get-bepinex.ps1') $payload
-    if ($LASTEXITCODE -ne 0) { throw 'Getting BepInEx failed.' }
-    & dotnet build (Join-Path $root 'UnderrailCampaign.slnx') -c Release -v q -nologo "-p:GameDir=$game"
-    if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
-    $app = $null; $plugin = Join-Path $root 'src\Underrail.Campaign.Plugin\bin\Release\net48\Underrail.Campaign.Plugin.dll'
+    if ($Remove) {
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $game 'BepInEx\plugins\UnderrailCampaign'), $tools
+        foreach ($n in $names.Keys) { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $programs "$n.lnk") }
+        Write-Host "Removed the tools and the campaign loader. Your campaigns in $game\Campaigns are kept."
+        if ($RemoveBepInEx) { Write-Host (Remove-AddedBepInEx $game) } else { Write-Host 'BepInEx stays (add -RemoveBepInEx to remove what this installer added).' }
+        return
+    }
+    Assert-GameClosed
+    if (Get-Process -Name 'UnderrailCampaignEditor', 'UnderrailAssetStudio', 'UnderrailNpcStudio' -ErrorAction SilentlyContinue) { throw 'The editor or a studio is running: close it first.' }
+
+    if ($release) {
+        $app = Join-Path $files 'app'; $plugin = Join-Path $files 'plugin\Underrail.Campaign.Plugin.dll'; $payload = Join-Path $files 'bepinex'
+    } else {
+        if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Building from source needs the .NET SDK (dotnet). Or download a release.' }
+        $payload = Join-Path $root 'out\bepinex'
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'get-bepinex.ps1') $payload
+        if ($LASTEXITCODE -ne 0) { throw 'Getting BepInEx failed.' }
+        & dotnet build (Join-Path $root 'UnderrailCampaign.slnx') -c Release -v q -nologo "-p:GameDir=$game"
+        if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+        $plugin = Join-Path $root 'src\Underrail.Campaign.Plugin\bin\Release\net48\Underrail.Campaign.Plugin.dll'
+    }
+
+    # 1. BepInEx and its config, in the game folder.
+    $bepinex = Install-BepInEx $game $payload
+    $cfg = Set-BepInExEntrypoint $game
+
+    # 2. The campaign loader (BepInEx plugin) and the campaigns folder.
+    New-Item -ItemType Directory -Force (Join-Path $game 'BepInEx\plugins\UnderrailCampaign'), (Join-Path $game 'Campaigns'), $tools | Out-Null
+    Copy-Item $plugin (Join-Path $game 'BepInEx\plugins\UnderrailCampaign') -Force
+    Unblock-Tree (Join-Path $game 'BepInEx\plugins\UnderrailCampaign')
+
+    # 3. The tools. Packaging puts the BepInEx copy next to them into every campaign zip.
+    if ($release) {
+        Copy-Item (Join-Path $app '*') $tools -Recurse -Force
+    } else {
+        foreach ($p in 'Editor', 'Studio', 'Npcs') { Copy-Item (Join-Path $root "src\Underrail.Campaign.$p\bin\Release\net48\*") $tools -Include *.exe, *.dll, *.config -Force }
+        Copy-Item (Join-Path $root 'src\Underrail.Campaign.Tool\bin\Release\net48\ctool.exe*') $tools -Force
+    }
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $tools 'bepinex')
+    Copy-Item $payload (Join-Path $tools 'bepinex') -Recurse
+    Unblock-Tree $tools
+
+    # 4. The sample campaign, made from your game files. Never overwritten silently: the editors save into it.
+    $sampleDir = Join-Path $game 'Campaigns\Sample'
+    $sampleNote = 'kept as it is'
+    if (-not (Test-Path $sampleDir) -or $Sample) {
+        $out = Join-Path $env:TEMP 'UnderrailCampaignSample'
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $out
+        Push-Location $game
+        try { & (Join-Path $tools 'ctool.exe') sample $out | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Making the sample campaign failed.' } } finally { Pop-Location }
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $sampleDir
+        Copy-Item $out $sampleDir -Recurse
+        $sampleNote = 'made from your game files'
+    }
+
+    # 5. Shortcuts.
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($n in $names.Keys) {
+        $s = $shell.CreateShortcut((Join-Path $programs "$n.lnk")); $s.TargetPath = Join-Path $tools $names[$n]; $s.WorkingDirectory = $tools; $s.Description = $n; $s.Save()
+    }
+    New-CampaignShortcuts $game | Out-Null
+
+    Write-Host ''
+    Write-Host 'Installed:' -ForegroundColor Green
+    Write-Host "  In the game folder ($game):"
+    Write-Host "    $bepinex"
+    Write-Host "    $cfg"
+    Write-Host '    Campaign loader: BepInEx\plugins\UnderrailCampaign'
+    Write-Host "    Campaigns folder: Campaigns (Sample campaign $sampleNote)"
+    Write-Host '    Shortcut: Launch UnderRail (with campaigns)'
+    Write-Host "  Tools: $tools"
+    Write-Host "    $($names.Keys -join ', '), and ctool.exe (command line, used by AI assistants)"
+    Write-Host '  Start menu: the three tools and "Launch UnderRail (with campaigns)"'
+    Write-Host ''
+    Write-Host 'Next: open "Underrail Campaign Editor" from the Start menu (F1 = help and tutorial).'
+    Write-Host 'Play campaigns with "Launch UnderRail (with campaigns)". Steam, GOG Galaxy and underrail.exe start the game without them.'
 }
 
-Write-Host (Install-BepInEx $game $payload)
-Write-Host (Set-BepInExEntrypoint $game)
-New-Item -ItemType Directory -Force (Join-Path $game 'BepInEx\plugins\UnderrailCampaign'), (Join-Path $game 'Campaigns'), $tools | Out-Null
-Copy-Item $plugin (Join-Path $game 'BepInEx\plugins\UnderrailCampaign') -Force
-Unblock-Tree (Join-Path $game 'BepInEx\plugins\UnderrailCampaign')
-if ($release) {
-    Copy-Item (Join-Path $app '*') $tools -Recurse -Force
-} else {
-    foreach ($p in 'Editor', 'Studio', 'Npcs') { Copy-Item (Join-Path $root "src\Underrail.Campaign.$p\bin\Release\net48\*") $tools -Include *.exe, *.dll, *.config -Force }
-    Copy-Item (Join-Path $root 'src\Underrail.Campaign.Tool\bin\Release\net48\ctool.exe*') $tools -Force
-}
-# Packaging puts this BepInEx into every campaign zip: it lives next to the tools.
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $tools 'bepinex')
-Copy-Item $payload (Join-Path $tools 'bepinex') -Recurse
-Unblock-Tree $tools
-
-# The sample campaign is made from your game files. Never overwrite it silently: the editors save into it.
-$sampleDir = Join-Path $game 'Campaigns\Sample'
-if (-not (Test-Path $sampleDir) -or $Sample) {
-    $out = Join-Path $env:TEMP 'UnderrailCampaignSample'
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $out
-    Push-Location $game
-    try { & (Join-Path $tools 'ctool.exe') sample $out; if ($LASTEXITCODE -ne 0) { throw 'Making the sample campaign failed.' } } finally { Pop-Location }
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $sampleDir
-    Copy-Item $out $sampleDir -Recurse
-}
-
-$shell = New-Object -ComObject WScript.Shell
-foreach ($n in $names.Keys) {
-    $s = $shell.CreateShortcut((Join-Path $programs "$n.lnk")); $s.TargetPath = Join-Path $tools $names[$n]; $s.WorkingDirectory = $tools; $s.Description = $n; $s.Save()
-}
-Write-Host (New-CampaignShortcuts $game)
-Write-Host "Installed for $game"
-Write-Host "  campaign loader: BepInEx\plugins\UnderrailCampaign; campaigns: Campaigns\ (Sample made if missing)"
-Write-Host "  tools: $tools (Start menu: $($names.Keys -join ', '); ctool.exe for the command line)"
-Write-Host "Play campaigns: start the game with 'Launch UnderRail (with campaigns)' (Start menu or the game folder)."
+$failed = $false
+try { Install }
+catch { $failed = $true; Write-Host ''; Write-Host "Not installed: $($_.Exception.Message)" -ForegroundColor Red }
+if (-not $NoPause) { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null }
+if ($failed) { exit 1 }

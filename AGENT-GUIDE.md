@@ -9,7 +9,7 @@ Art (new floors, walls, objects from pictures) has its own guide: `ART-GUIDE.md`
 
 ## Commands
 
-ctool is `%LOCALAPPDATA%\UnderrailCampaignEditor\ctool.exe` (installed by tools\install.ps1) or the build's
+ctool is `%LOCALAPPDATA%\UnderrailCampaignEditor\ctool.exe` (installed by `install.ps1`: a release's, or the source's `tools\install.ps1`) or the build's
 `src/Underrail.Campaign.Tool/bin/Release/net48/ctool.exe`. `ctool where` prints the game folder (Steam or GOG): run ctool **with
 the game folder as the current directory** and give **Windows paths** (from WSL: `wslpath -w`).
 

@@ -55,6 +55,7 @@ namespace Underrail.Campaign.Tool
                 (@"{""zones"":[{""name"":""z1"",""width"":10,""height"":10,""walls"":[{""wall"":""walls\\cavelux"",""rect"":[0,0,12,10]}]}]}", "zones[0].walls[0].rect"),
                 (@"{""zones"":[{""name"":""z1"",""floor"":""walls\\cavelux""}]}", "is a wall, not a floor"),
                 (@"{""npcs"":[{""id"":""x"",""from"":""nobody""}]}", "npcs[0].from"),
+                (@"{""npcs"":[{""id"":""x"",""from"":""ezra"",""body"":""pl_rb""}]}", "npcs[0].body"),
                 (@"{""dialogs"":[{""name"":""d"",""start"":[{""say"":""hi"",""answers"":[{""say"":""a"",""goto"":""nowhere""}]}]}]}", "goto 'nowhere'"),
                 (@"{""stores"":[{""name"":""s"",""shipments"":[{""items"":[{""item"":""Pistol""}]}]}]}", "no item 'Pistol'"),
                 (@"{""zones"":[{""name"":""z1"",""colour"":""red""}]}", "unknown key colour"),

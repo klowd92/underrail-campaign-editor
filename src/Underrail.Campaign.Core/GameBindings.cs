@@ -147,6 +147,12 @@ namespace Underrail.Campaign.Core
                 const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
                 game.Assembly.GetTypes().SelectMany(t => t.GetMethods(all)).Single(m => m.ReturnType == game.TypeForTag("S1") && m.GetParameters().Select(x => x.ParameterType).SequenceEqual(new[] { typeof(string) }));
             });
+            Try("character bodies (body name → sprite complex: rb → pl_rb)", "CharacterBodies: the one static Dictionary<string, T> whose T holds Dictionary<CharacterState, float?>", () =>
+            {
+                var bodies = new CharacterBodies(game);
+                if (bodies.SpriteComplex("scavle3") != "scavle3" || !bodies.Contains("rb") || bodies.SpriteComplex("rb") == "rb")
+                    throw new InvalidOperationException($"unexpected table: scavle3 → {bodies.SpriteComplex("scavle3")}, rb → {bodies.SpriteComplex("rb")}");
+            });
             Try("drawing: sprite models, textures, projection", "SpriteLibrary, ZoneRenderer", () =>
             {
                 var scene = new ZoneRenderer(game, new SpriteLibrary(game)).Render(zone, null, 0);

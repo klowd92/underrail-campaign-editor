@@ -35,6 +35,23 @@ namespace Underrail.Campaign.Core.Rendering
 
         private static readonly ConcurrentDictionary<Type, bool> SpriteAspectTypes = new ConcurrentDictionary<Type, bool>();
         private readonly GameRuntime _game;
+        private CharacterBodies _bodies;
+        private bool _bodiesFailed;
+
+        /// <summary>The game's body table (body name → sprite complex), read once; null if it can't be found (then a body is
+        /// drawn by the complex of its own name, which is right for most).</summary>
+        private CharacterBodies Bodies
+        {
+            get
+            {
+                if (_bodies == null && !_bodiesFailed)
+                {
+                    try { _bodies = new CharacterBodies(_game); }
+                    catch (Exception) { _bodiesFailed = true; }
+                }
+                return _bodies;
+            }
+        }
 
         public ZoneRenderer(GameRuntime game, SpriteLibrary sprites)
         {
@@ -160,7 +177,8 @@ namespace Underrail.Campaign.Core.Rendering
         private static readonly string[] StandingAnimations = { "st", "id" };
 
         /// <summary>
-        /// A creature (aspect CEA, model CEA:M) standing still. Humanoids are model complexes ("Creatures\cmd2" holds
+        /// A creature (aspect CEA, model CEA:M: a body name, drawn by its sprite complex from <see cref="CharacterBodies"/>:
+        /// "rb" by "pl_rb") standing still. Humanoids are model complexes ("Creatures\cmd2" holds
         /// "st", "st_p", "mv", "a1"... : animation, then the weapon kind), others a single model ("Creaturesoar").
         /// Frame = (animation step, facing), the facing being the entity's visual direction (LE2:AVD), as in eg0.
         /// The game picks the animation from the character's state and weapon; the editor shows the unarmed stand.
@@ -172,11 +190,23 @@ namespace Underrail.Campaign.Core.Rendering
             if (creature == null) return null;
             var name = creature.Get("CEA:M") as string;
             if (string.IsNullOrEmpty(name)) return null;
-            var complex = "Creatures\\" + name;
-            var model = StandingAnimations.Select(a => Sprites.Model(complex + "\\" + a)).FirstOrDefault(m => m != null)
-                ?? Sprites.Model(complex)
-                ?? Sprites.ComplexModels(complex).Select(Sprites.Model).FirstOrDefault();
-            var texture = model == null ? null : Sprites.Texture(model.Texture);
+            var complex = "Creatures\\" + (Bodies?.SpriteComplex(name) ?? name);
+            // Standing first (st, id), then those with a weapon suffix (st_xpbls), then the rest. A model whose texture names
+            // the animation without the suffix ("...\st" for st_xpbls) is drawn from the file named like the model.
+            var all = Sprites.ComplexModels(complex).ToList();
+            string Leaf(string n) => n.Substring(n.LastIndexOf('\\') + 1);
+            var names = StandingAnimations.Select(a => complex + "\\" + a)
+                .Concat(StandingAnimations.SelectMany(a => all.Where(n => Leaf(n).StartsWith(a + "_", StringComparison.OrdinalIgnoreCase))))
+                .Concat(new[] { complex }).Concat(all);
+            SpriteModel model = null; Texture texture = null;
+            foreach (var n in names)
+            {
+                var m = Sprites.Model(n);
+                if (m?.Texture == null) continue;
+                var t = Sprites.Texture(m.Texture);
+                if (t == null && m.Texture.Contains("\\")) t = Sprites.Texture(m.Texture.Substring(0, m.Texture.LastIndexOf('\\') + 1) + Leaf(n));
+                if (t != null) { model = m; texture = t; break; }
+            }
             if (texture == null) { missing++; return null; }
             int facing = Convert.ToInt32(entity.Get("LE2:AVD"));
             var source = model.Source(new Point(0, facing));

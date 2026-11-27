@@ -187,7 +187,7 @@ lock or random loot of its own.
                                               // also "prototypes\\characters\\azif" (unique NPCs) or "zones\\cc10\\heidi"
   "name": "Marta", "characterId": "ex_marta", // characterId defaults to <campaign>_<id>
   "level": 6, "gender": "Female", "faction": "neutral",   // ctool factions; a hostile faction (rathoundPack...) attacks
-  "body": "punk1", "portrait": "...",         // optional: another look (ctool characters shows bodies)
+  "body": "punk1", "portrait": "...",         // optional: another look: a body name ctool characters shows (checked)
   "attributes": { "Strength": 6, "Intelligence": 8 },  "skills": { "Persuasion": 40, "Guns": 60 },   // ctool names
   "dialog": "example\\marta",                 // what it says when clicked; none: it doesn't talk
   "store": "ex_marta",                        // makes it a merchant (then a dialog answer with "trade")

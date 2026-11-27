@@ -187,7 +187,8 @@ Start menu: **Underrail NPC Studio**. F1 has a tutorial.
 
 - **Game characters** tab: the game's 312 character definitions (`data\Rules\Characters`), each shown with its body, portrait,
   faction and stats. **New NPC** makes your own from one.
-- Edit the name, character id (how dialogs and scripts refer to the person), gender, level, faction, body (character model),
+- Edit the name, character id (how dialogs and scripts refer to the person), gender, level, faction, body (the game's body
+  names, as character definitions use them: `rb` is drawn with the armored sprites `pl_rb`),
   portrait, default dialog, the 7 attributes and 24 skills (named as the game shows them). The preview is the NPC as the
   template builds it, standing.
 - **Save** writes the definition (`data\Rules\Characters\Custom\<campaign>\<id>.char`) and a palette item (template `ChT`,

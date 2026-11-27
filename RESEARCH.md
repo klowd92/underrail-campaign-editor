@@ -372,7 +372,15 @@ A lit test room built by `ctool build`, played by the person (the theft and stor
 ### Character definitions
 
 - `data\Rules\Characters\**\*.char` (tag `CD`, gzipped; 312 in 1.3.1.2): `CD:E` an entity template, `CD:C` the creature
-  aspect (`CEA:M` body = a model complex in `Creatures\_agg`, `CEA:C → SAP:V` the character `C1`).
+  aspect (`CEA:M` the body, `CEA:C → SAP:V` the character `C1`).
+- **Bodies are names, not sprite folders.** `CEA:M` names a body in a table the game fills in code (no data file; 513 in
+  1.3.1.2): a static `Dictionary<string, T>` whose `T` holds per-state animation speeds (`Dictionary<CharacterState, float?>`)
+  and the sprite complex (`Creatures\_agg\<complex>.mux`). Most bodies use the complex of their own name (`scavle3`); people
+  in armor use the player's layered sprites (`rb` → `pl_rb`, `mt` → `pl_mt`), some creatures other names (`latcher` → `shl`,
+  whose frames are set in code: no model file). `CharacterBodies` reads the table (found by that signature; the complex field
+  is the string field equal to the key for most bodies). Some models' textures name the animation without its weapon suffix
+  (`st_xpbls` → `...\st`): the file is named like the model. Characters with no body (barrels, cameras, destructible walls)
+  are characters only so they can be destroyed.
 - The character class kept real property names: `Id`, `Name`, `Gender`, `Level`, `Portrait` (a name: `Portraits\**\<name>_l.xnb`),
   `FactionId`, `Skills`, `Bag`, `Gear`, `CustomProperties`. Attributes: `C1:BA → BA3:BA` (`BA2:N`), skills `S3:S` (`S5:N`, an old
   name: "Pistols" for Guns; the display name is the stat class's one-string attribute, e.g. `[a1("Guns")]`). Stats: `S4:V`

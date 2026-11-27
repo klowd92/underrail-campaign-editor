@@ -76,6 +76,20 @@ namespace Underrail.Campaign.Tool
                 $"NPCs found only in zones: {zoneOnly.Count}, none with a definition or prototype");
             var heidiNpc = characters.Read(heidi);
             Check(heidiNpc.Name == "Heidi" && heidiNpc.Attributes.Count == 7, $"Heidi read from cc10's layer: level {heidiNpc.Level}, look {heidiNpc.Model}, dialog {heidiNpc.SourceDialog}");
+
+            // Bodies: a character names a body ("rb"), drawn by the game's sprite complex for it ("pl_rb"); the body list is those names.
+            var bodies = characters.Models();
+            var unknown = described.Select(c => characters.Read(c).Model).Where(m => !string.IsNullOrEmpty(m) && !bodies.Contains(m, StringComparer.OrdinalIgnoreCase)).Distinct().ToList();
+            Check(bodies.Contains("rb") && bodies.Contains("scavle3") && unknown.Count == 0,
+                $"body list: the game's {bodies.Count} body names; every game character's body is on it{(unknown.Count > 0 ? " (missing: " + string.Join(", ", unknown) + ")" : "")}");
+            var carnifex = characters.Read(catalog.First(c => c.Definition == @"arena\carnifex"));
+            Check(carnifex.Model == "rb" && renderer.Preview(characters.Build(carnifex, blueprints)) != null, "preview of Carnifex (body rb, drawn by pl_rb)");
+            // Not drawn: things with no body (barrels, cameras, destructible walls: characters only so they can be destroyed),
+            // and bodies whose sprites the game makes in code or whose textures aren't installed (latcher, the jet-ski pirate, Marcus).
+            var undrawn = described.Where(c => { try { return renderer.Preview(characters.Build(characters.Read(c), blueprints)) == null; } catch (Exception) { return true; } })
+                .Select(c => (c.Definition, Body: characters.Read(c).Model)).ToList();
+            var bodied = undrawn.Where(u => !string.IsNullOrEmpty(u.Body)).Select(u => $"{u.Definition} ({u.Body})").ToList();
+            Check(bodied.Count <= 3, $"game characters with a preview: {described.Count - undrawn.Count} of {described.Count}; {undrawn.Count - bodied.Count} have no body; not drawn: {string.Join(", ", bodied)}");
         }
     }
 }

@@ -47,7 +47,7 @@ Each takes a scratch folder (created, wiped); `<Sample>` is `<game>\Campaigns\Sa
 | `ctool doc-test <dir>` | map editor document: place, move, delete, save, save as new zone, locale; seeds each zone-check mistake |
 | `ctool edit-test <dir>`, `ctool render <zone.uz> [<layer.uzl>] <out.png>` | entity API, renderer (look at the PNG) |
 | `ctool asset-test <dir>` | campaign art: PNG → .xnb/.mu/.upeb, placed, rendered, studio previews (look at the PNGs) |
-| `ctool npc-test <dir>` | character → edited → saved → built from its palette item → placed with a dialog; prototypes (Azif) and zone-only NPCs (Heidi) |
+| `ctool npc-test <dir>` | character → edited → saved → built from its palette item → placed with a dialog; prototypes (Azif) and zone-only NPCs (Heidi); the body list and every game character's preview (Carnifex: body rb, sprites pl_rb) |
 | `ctool gear-test <dir>` | NPC gear: worn, carried, random gear; equip, take off, remove; saved and read back |
 | `ctool dialog-test <dir>` | 300 game dialogs read in words; one saves unchanged; a new dialog with each kind of logic |
 | `ctool trigger-test <dir>` | a script trigger with a condition and each kind of job, saved and read back |

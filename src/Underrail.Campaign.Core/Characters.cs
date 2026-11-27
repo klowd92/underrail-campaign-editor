@@ -352,9 +352,12 @@ namespace Underrail.Campaign.Core
             return Directory.GetFiles(root, name + "_l.xnb", SearchOption.AllDirectories).FirstOrDefault();
         }
 
-        /// <summary>Character looks: the creature model complexes (Creatures\_agg\*.mux).</summary>
+        /// <summary>Character looks: the game's body names (<see cref="CharacterBodies"/>: "rb", "scavle3", "rathound"), which is
+        /// what a character definition names; else, when that table can't be found, the sprite complexes (Creatures\_agg\*.mux).</summary>
         public List<string> Models()
         {
+            try { return new CharacterBodies(_game).Names; }
+            catch (Exception) { }
             var root = Path.Combine(_game.DataDirectory, @"Meta\Materialization\Locale\Creatures\_agg");
             return Directory.Exists(root)
                 ? Directory.GetFiles(root, "*.mux").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()

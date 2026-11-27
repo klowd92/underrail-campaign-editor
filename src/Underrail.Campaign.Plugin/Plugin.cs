@@ -14,7 +14,7 @@ namespace Underrail.Campaign.Plugin
     /// Loads campaign content (&lt;game&gt;\Campaigns\&lt;name&gt;\data) into Underrail without modifying game files:
     /// zones, zone layers, dialogs, locale definitions, sprite models and textures. Run the game with BepInEx.NET.Framework.Launcher.exe.
     /// </summary>
-    [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.0.2")]
+    [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.0.3")]
     public sealed class CampaignPlugin : BasePlugin
     {
         internal static ManualLogSource Logger;

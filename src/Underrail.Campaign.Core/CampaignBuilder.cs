@@ -153,7 +153,13 @@ namespace Underrail.Campaign.Core
             if (n.ContainsKey("level")) npc.Level = Int(n, "level", w, npc.Level);
             if (n.ContainsKey("gender")) npc.Gender = Choice(Str(n, "gender", w), npc.Genders, w + ".gender");
             if (n.ContainsKey("faction")) npc.Faction = Str(n, "faction", w);
-            if (n.ContainsKey("body")) npc.Model = Str(n, "body", w);
+            if (n.ContainsKey("body"))
+            {
+                npc.Model = Str(n, "body", w);
+                var bodies = _characters.Models();
+                if (bodies.Count > 0 && !bodies.Contains(npc.Model, StringComparer.OrdinalIgnoreCase))
+                    throw new BuildException(w + ".body", $"the game has no body '{npc.Model}': use a body that ctool characters shows (e.g. \"scavle3\", \"rb\")");
+            }
             if (n.ContainsKey("portrait")) npc.Portrait = Str(n, "portrait", w);
             Stats(n, "attributes", w, npc.Attributes);
             Stats(n, "skills", w, npc.Skills);

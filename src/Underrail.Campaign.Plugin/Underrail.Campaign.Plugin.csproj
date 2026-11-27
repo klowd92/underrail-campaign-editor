@@ -4,17 +4,21 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>Underrail.Campaign.Plugin</AssemblyName>
-    <!-- BepInEx and Harmony come from the game folder, where BepInEx is installed (see README). -->
-    <!-- Pass -p:GameDir=<game folder> for other places; the install scripts do. Steam's default first, then GOG's. -->
-    <GameDir Condition="'$(GameDir)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Underrail\BepInEx.Core.dll')">C:\Program Files (x86)\Steam\steamapps\common\Underrail</GameDir>
+    <!-- Compiled against the BepInEx the tools bundle (tools\bepinex.txt; tools\get-bepinex.ps1 puts it in out\bepinex), else
+         against the game folder's BepInEx: -p:GameDir=<game folder>, else Steam's default folder, then GOG's. Official builds keep
+         their dlls in BepInEx\core, older ones next to the launcher. -->
+    <BepInExCore Condition="'$(BepInExCore)' == '' And Exists('$(MSBuildThisFileDirectory)..\..\out\bepinex\BepInEx\core\BepInEx.Core.dll')">$(MSBuildThisFileDirectory)..\..\out\bepinex\BepInEx\core</BepInExCore>
+    <GameDir Condition="'$(GameDir)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Underrail\underrail.exe')">C:\Program Files (x86)\Steam\steamapps\common\Underrail</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\GOG Galaxy\Games\UnderRail</GameDir>
+    <BepInExCore Condition="'$(BepInExCore)' == '' And Exists('$(GameDir)\BepInEx\core\BepInEx.Core.dll')">$(GameDir)\BepInEx\core</BepInExCore>
+    <BepInExCore Condition="'$(BepInExCore)' == ''">$(GameDir)</BepInExCore>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="BepInEx.Core"><HintPath>$(GameDir)\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="BepInEx.NET.Common"><HintPath>$(GameDir)\BepInEx.NET.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.Core"><HintPath>$(BepInExCore)\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.NET.Common"><HintPath>$(BepInExCore)\BepInEx.NET.Common.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="System.Web.Extensions" />
-    <Reference Include="0Harmony"><HintPath>$(GameDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCore)\0Harmony.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
 </Project>

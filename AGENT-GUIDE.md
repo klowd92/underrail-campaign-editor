@@ -36,7 +36,7 @@ ctool zones [filter] [--light]                        zones (with waypoints when
 ctool factions | ctool names                          factions; skills, attributes, genders, facings, comparisons, loot categories
 ctool check <campaign folder> [--requires <folder>]   the zone check alone (also notes containers, usable objects and talking NPCs walls
                                                       hide); pass the campaigns it builds on, or exits into their zones show as errors
-ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players
+ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players (with BepInEx and Install.cmd: players run it)
 ctool import <campaign folder> <manifest.json>        new art (ART-GUIDE.md)
 ```
 
@@ -324,10 +324,10 @@ verified in the game yet):
 ## Testing in the game
 
 Only with the person's go-ahead: it starts the game and drives the real mouse and keyboard.
-1. Install the campaign: build into `<game>\Campaigns\<Name>` (or unzip the package into the game folder).
+1. Install the campaign: build into `<game>\Campaigns\<Name>` (or unzip the package anywhere and run its `Install.cmd`).
 2. **Back up** `Documents\My Games\Underrail\Saves\autosave` and `autosave (previous)`: the game autosaves on every zone change.
 3. Start `<game>\BepInEx.NET.Framework.Launcher.exe`. The screen must be awake ("Unable to create the graphics device" in
-   `BepInEx\LogOutput.log` means it isn't). The log lists `Patched ...` (14 lines) and `Loading ...` for your files.
+   `BepInEx\LogOutput.log` means it isn't). The log lists `Patched ...` (11 lines) and `Loading ...` for your files.
 4. Play through: walk the exits, talk to each NPC, take each answer, trade, fight; open Notes (N) for quests.
    `tools/window.ps1 BepInEx.NET.Framework.Launcher shot <png>` / `click <x> <y>` capture and click; batch clicks, wait for
    the log (`Loading ...<zone>.uz`) before the next step.

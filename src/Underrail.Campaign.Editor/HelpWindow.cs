@@ -117,7 +117,7 @@ Click a problem to go to it; the map marks problem tiles with a dashed red (erro
 - Warnings: exits covering only tiles nobody can walk on, arrival waypoints inside a wall or off the floor, things outside the area, a zone without a locale definition (other zones can't lead to it). Some of the game's own zones have a stray tile just outside their area (cc22 at 50,37): a leftover, harmless there; in your zones, erase them.
 
 # Package (toolbar)
-One zip for players: your campaign, the campaign loader and INSTALL.txt (install BepInEx, unzip into the game folder, start with BepInEx's launcher). Players need nothing else.
+One zip for players: your campaign, the campaign loader, BepInEx and Install.cmd. Players need only their own game: they unzip it, double-click Install.cmd (it finds the game, sets up BepInEx and copies everything in) and start the game with **Launch UnderRail (with campaigns)**.
 1. **Built on**: tick the other campaigns yours uses (their zones, locales, quests, dialogs or stores); players install those too.
 2. **Check** lists what won't work for players: files the game can't read, paths from your PC, zone check errors, dialogs naming quests or zones that don't exist, NPCs without their dialog, store or definition. Copies of the game's zones are listed too.
 3. **Package…** asks where to save the zip. Save the open zone first: the package holds the saved files."),

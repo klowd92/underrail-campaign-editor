@@ -31,7 +31,9 @@ description: Build an Underrail campaign (zones connected by exits, NPCs, creatu
    pictures of the zones, and anything of their description you couldn't do (the guide's Limits) and what you did instead.
 9. In-game testing only when the person agrees, following the guide's "Testing in the game" (back up and restore the
    autosaves; never touch the game's own files; ask before driving the game window).
-10. When they're happy: `ctool pack <campaign folder> <zip> [--requires ...]` and tell them where the zip is.
+10. When they're happy: `ctool pack <campaign folder> <zip> [--requires ...]` and tell them where the zip is. Players unzip it
+    and double-click `Install.cmd`: it finds the game (Steam or GOG), installs the bundled BepInEx if needed, sets
+    `BepInEx.cfg` to start underrail.exe and copies the campaign in; they play with "Launch UnderRail (with campaigns)".
 
 Never modify files under the game's `data` folder. Campaigns live in `<game>\Campaigns\<Name>`; existing campaigns (such as
 `Campaigns\Sample`) hold the person's own work: don't build into them or delete them unless asked.

@@ -20,8 +20,9 @@ namespace Underrail.Campaign.Core
     /// <summary>
     /// A campaign packaged for players: checks (every file reads with the game's serializer, no paths from this machine, the zone
     /// check, dialogs' quests and travel destinations, NPC dialogs and definitions, quests) and a zip holding
-    /// Campaigns\&lt;name&gt;\..., the plugin (BepInEx\plugins\UnderrailCampaign) and INSTALL.txt. Dialogs go in uncompressed
-    /// (the game reads no other kind). Players need their own game and BepInEx; nothing else.
+    /// Campaigns\&lt;name&gt;\..., the plugin (BepInEx\plugins\UnderrailCampaign), INSTALL.txt, and Install.cmd with install\ (the
+    /// installer scripts from tools\ and the bundled BepInEx). Dialogs go in uncompressed (the game reads no other kind). Players
+    /// need their own game; Install.cmd finds it and sets up BepInEx.
     /// </summary>
     public sealed class CampaignPackage
     {
@@ -139,10 +140,14 @@ namespace Underrail.Campaign.Core
             return issues;
         }
 
-        /// <summary>Writes the zip: Campaigns\&lt;name&gt;\..., the plugin dll, INSTALL.txt.</summary>
-        public void Write(string zipPath, string pluginDll)
+        /// <summary>Writes the zip: Campaigns\&lt;name&gt;\..., the plugin dll, INSTALL.txt, Install.cmd and install\ (scripts,
+        /// requires.txt, BepInEx from <paramref name="bepinexDir"/> or <see cref="BepInExBundle.Find"/>).</summary>
+        public void Write(string zipPath, string pluginDll, string bepinexDir = null)
         {
             if (!File.Exists(pluginDll)) throw new FileNotFoundException("The plugin isn't built or installed.", pluginDll);
+            bepinexDir = bepinexDir ?? BepInExBundle.Find();
+            if (!BepInExBundle.IsBundle(bepinexDir))
+                throw new FileNotFoundException("The bundled BepInEx is missing: reinstall the tools (tools\\install.ps1), or run tools\\get-bepinex.ps1 in a source copy.");
             if (File.Exists(zipPath)) File.Delete(zipPath);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipPath)));
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
@@ -155,6 +160,32 @@ namespace Underrail.Campaign.Core
                 }
                 Entry(zip, @"BepInEx\plugins\UnderrailCampaign\" + Path.GetFileName(pluginDll), File.ReadAllBytes(pluginDll));
                 Entry(zip, "INSTALL.txt", Encoding.UTF8.GetBytes(InstallNote()));
+                Entry(zip, "Install.cmd", Encoding.ASCII.GetBytes(InstallCmd));
+                foreach (var script in new[] { "UnderrailSetup.ps1", "install-campaign.ps1" }) Entry(zip, @"install\" + script, Resource(script));
+                if (_requires.Count > 0) Entry(zip, @"install\requires.txt", Encoding.UTF8.GetBytes(string.Join("\r\n", Requires) + "\r\n"));
+                var bundle = Path.GetFullPath(bepinexDir).TrimEnd('\\');
+                foreach (var f in Directory.GetFiles(bundle, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                    Entry(zip, @"install\bepinex\" + f.Substring(bundle.Length + 1), File.ReadAllBytes(f));
+            }
+        }
+
+        private const string InstallCmd =
+            "@echo off\r\n" +
+            "rem Installs this campaign into Underrail: finds the game (Steam or GOG), sets up BepInEx if needed, copies the campaign.\r\n" +
+            "rem Options: -GameDir \"<folder with underrail.exe>\"   -Remove (removes this campaign)\r\n" +
+            "powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install-campaign.ps1\" %*\r\n" +
+            "echo.\r\n" +
+            "pause\r\n";
+
+        /// <summary>The installer scripts (tools\UnderrailSetup.ps1, tools\install-campaign.ps1), embedded in this assembly.</summary>
+        private static byte[] Resource(string name)
+        {
+            using (var s = typeof(CampaignPackage).Assembly.GetManifestResourceStream(name))
+            using (var m = new MemoryStream())
+            {
+                if (s == null) throw new InvalidOperationException("missing embedded resource " + name);
+                s.CopyTo(m);
+                return m.ToArray();
             }
         }
 
@@ -162,23 +193,29 @@ namespace Underrail.Campaign.Core
 =====================================
 
 What you need
-- Underrail (GOG or Steam), version 1.3.x.
-- BepInEx 6 for .NET Framework (the mod loader): https://github.com/BepInEx/BepInEx/releases
-  (the ""NET.Framework"" build for Windows, x86).
+- Underrail (GOG or Steam), version 1.3.x, for Windows.
 
 Install
-1. Install BepInEx into the game folder (the folder with underrail.exe). Start the game once with
-   BepInEx.NET.Framework.Launcher.exe and quit: BepInEx creates its folders.
-2. Unzip this file into the game folder. It adds:
-     Campaigns\{Name}\...                          the campaign
-     BepInEx\plugins\UnderrailCampaign\...           the campaign loader (the same for every campaign)
-   No game file is changed.
-{(_requires.Count == 0 ? "" : "   It needs these campaigns installed too: " + string.Join(", ", Requires) + ".\n")}3. Start the game with BepInEx.NET.Framework.Launcher.exe (not underrail.exe).
+1. Unzip this whole file into any folder (not into the game folder).
+2. Double-click Install.cmd. It finds the game (Steam or GOG), then:
+   - installs BepInEx (the mod loader; included, version 6 for .NET Framework) if the game has none, and sets it to start
+     underrail.exe (BepInEx\config\BepInEx.cfg, [Preloader.Entrypoint] Assembly = underrail.exe);
+   - copies the campaign loader to BepInEx\plugins\UnderrailCampaign and the campaign to Campaigns\{Name};
+   - makes the shortcut ""Launch UnderRail (with campaigns)"" in the Start menu and the game folder.
+   No game file is changed. If the game isn't found: Install.cmd -GameDir ""D:\Games\Underrail"" (the folder with underrail.exe).
+{(_requires.Count == 0 ? "" : "   It needs these campaigns installed too: " + string.Join(", ", Requires) + ".\n")}3. Start the game with ""Launch UnderRail (with campaigns)"". Steam, GOG Galaxy and underrail.exe start it without campaigns.
    BepInEx\LogOutput.log lists what the loader found (""Patched ..."", ""Quest ..."", ""Loading ..."").
 
+By hand instead: copy install\bepinex\* into the game folder (skip if BepInEx is there), set the line above in
+BepInEx\config\BepInEx.cfg, copy the Campaigns and BepInEx folders of this zip into the game folder, and start
+BepInEx.NET.Framework.Launcher.exe.
+
 Uninstall
-- Delete Campaigns\{Name}. Saves made while playing the campaign need it installed.
+- Install.cmd -Remove deletes Campaigns\{Name}. Saves made while playing the campaign need it installed.
 - Delete BepInEx\plugins\UnderrailCampaign when no campaign is left.
+
+BepInEx is free software under the LGPL-2.1 (install\bepinex\BepInEx\LICENSE-BepInEx.txt), from
+https://github.com/BepInEx/BepInEx.
 
 A fan-made campaign, made with the unofficial Underrail campaign tools. Not affiliated with, endorsed by or supported by
 Stygian Software. Underrail and its content are © Stygian Software; this package holds no game files and needs your own
@@ -217,5 +254,29 @@ copy of the game. Back up your saves. Use at your own risk.
             while (ex is System.Reflection.TargetInvocationException && ex.InnerException != null) ex = ex.InnerException;
             return ex;
         }
+    }
+}
+
+namespace Underrail.Campaign.Core
+{
+    /// <summary>The BepInEx that packaged campaigns carry (tools\bepinex.txt): bepinex\ next to the installed tools, or a source
+    /// copy's out\bepinex (tools\get-bepinex.ps1).</summary>
+    public static class BepInExBundle
+    {
+        public static string Find()
+        {
+            var dir = AppDomain.CurrentDomain.BaseDirectory;
+            var installed = Path.Combine(dir, "bepinex");
+            if (IsBundle(installed)) return installed;
+            for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
+            {
+                var built = Path.Combine(d.FullName, "out", "bepinex");
+                if (IsBundle(built)) return built;
+            }
+            return null;
+        }
+
+        public static bool IsBundle(string dir) => dir != null && File.Exists(Path.Combine(dir, "BepInEx.NET.Framework.Launcher.exe"))
+            && File.Exists(Path.Combine(dir, @"BepInEx\core\BepInEx.Core.dll"));
     }
 }

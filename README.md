@@ -22,7 +22,7 @@ in the game; campaigns can be packaged for players. ROADMAP.md has what a campai
 | `src/Underrail.Campaign.UI` | What the tools share on screen: the theme, the window frame (with the ? About button), help, the Quests, Stores and Package windows. |
 | `src/Underrail.Campaign.Tool` (`ctool.exe`) | Command line: build a campaign from a description, look things up, render and check zones, package, self-tests. |
 | `src/Underrail.Campaign.Plugin` | BepInEx plugin (the "campaign loader"). Lays each `<game>\Campaigns\<name>\data` folder over the game's `data` folder (zones, layers, dialogs, characters, stores, sprite models, textures, locale definitions) and adds campaign quests to the game's list. |
-| `tools/` | Installers (`install.ps1` Windows, `install.sh` WSL), UI automation for tests (`uia.ps1`, `window.ps1`), data inspection (`dump.py`, `model.py`, `roundtrip.ps1`), app icons. |
+| `tools/` | Installers (`install.ps1` Windows, `install.sh` WSL; `UnderrailSetup.ps1` finds the game and sets up BepInEx for them and for players' `install-campaign.ps1`; `get-bepinex.ps1` fetches the BepInEx pinned in `bepinex.txt`; `setup-test.ps1` tests them), the release zip (`release.sh`), UI automation for tests (`uia.ps1`, `window.ps1`), data inspection (`dump.py`, `model.py`, `roundtrip.ps1`), app icons. |
 | `examples/`, `AGENT-GUIDE.md`, `.claude/skills/` | A complete example campaign description, the manual for building from descriptions, the Claude Code skill. |
 | `RESEARCH.md`, `ROADMAP.md`, `CLAUDE.md` | How the game's content works; plan, status and TODO; notes for AI agents working on this code (tests, rules). |
 
@@ -42,14 +42,10 @@ A campaign folder mirrors the game's data folder:
 
 ## Setup
 
-Requires Windows, Underrail 1.3.x (Steam or GOG), and BepInEx 6 for .NET Framework (x86) in the game folder:
-`BepInEx.NET.Framework.Launcher.exe`, `BepInEx.*.dll`, `0Harmony.dll`, `Mono.Cecil*.dll`, `MonoMod*.dll`,
-`SemanticVersioning.dll` and the `BepInEx` folder, with this in `BepInEx\config\BepInEx.cfg`:
-
-```
-[Preloader.Entrypoint]
-Assembly = underrail.exe
-```
+Requires Windows and Underrail 1.3.x (Steam or GOG). The campaigns run under BepInEx 6 for .NET Framework (x86), the mod
+loader: the installer brings it (the official
+[6.0.0-pre.2](https://github.com/BepInEx/BepInEx/releases/tag/v6.0.0-pre.2) build, LGPL-2.1, pinned with its SHA-256 in
+`tools/bepinex.txt`) and sets it up, so there is nothing to install by hand.
 
 Install from a release (no build tools needed): download `UnderrailCampaignEditor-<version>.zip` from the
 [Releases](https://github.com/klowd92/underrail-campaign-editor/releases) page, unzip it anywhere, and run in that folder:
@@ -67,14 +63,21 @@ Install from source (needs the .NET SDK, any version from 6, on Windows):
 ```
 powershell -ExecutionPolicy Bypass -File tools\install.ps1            # or tools/install.sh from WSL
 ```
-It finds the game (Steam libraries first, then GOG; `-GameDir <folder>` otherwise), installs the campaign loader into
-`BepInEx\plugins\UnderrailCampaign`, the editor, the asset studio, the NPC studio and `ctool.exe` into
-`%LOCALAPPDATA%\UnderrailCampaignEditor` with Start menu entries, and makes a sample campaign from your game files if
-`Campaigns\Sample` doesn't exist (`-Sample` regenerates it, overwriting what you saved there). `-Remove` removes the loader and the
-tools; campaigns stay.
+It finds the game (Steam libraries first, then GOG; `-GameDir <folder>` otherwise), then:
+- installs BepInEx into the game folder if it has none (a BepInEx already there, in either layout, is kept as it is);
+- makes `BepInEx\config\BepInEx.cfg` start the game: `[Preloader.Entrypoint]` `Assembly = underrail.exe` (a different value
+  is replaced and the old file kept as `BepInEx.cfg.before-campaigns`);
+- installs the campaign loader into `BepInEx\plugins\UnderrailCampaign`, and the editor, the asset studio, the NPC studio and
+  `ctool.exe` into `%LOCALAPPDATA%\UnderrailCampaignEditor` with Start menu entries;
+- makes the shortcut **Launch UnderRail (with campaigns)** in the game folder and the Start menu;
+- makes a sample campaign from your game files if `Campaigns\Sample` doesn't exist (`-Sample` regenerates it, overwriting what
+  you saved there).
 
-Start the game with `BepInEx.NET.Framework.Launcher.exe` to play campaigns (Steam, GOG Galaxy and `underrail.exe` start it
-without them). `BepInEx\LogOutput.log` lists the campaigns found, the patched game methods and every campaign file loaded.
+`-Remove` removes the loader and the tools; campaigns and BepInEx stay (`-Remove -RemoveBepInEx` also removes the BepInEx files
+the installer added, never one that was there before). Game files are never changed.
+
+Start the game with **Launch UnderRail (with campaigns)** (`BepInEx.NET.Framework.Launcher.exe`) to play campaigns (Steam,
+GOG Galaxy and `underrail.exe` start it without them). `BepInEx\LogOutput.log` lists the campaigns found, the patched game methods and every campaign file loaded.
 
 ## For developers
 
@@ -88,7 +91,11 @@ without them). `BepInEx\LogOutput.log` lists the campaigns found, the patched ga
 - **Finding out how the game works**: a decompiled copy of its code (ILSpy, dnSpy; never committed) plus `ctool tree` and
   `tools/dump.py` on its data files; RESEARCH.md records what was found.
 - **Release**: `tools/release.sh <version>` (WSL) builds `out/UnderrailCampaignEditor-<version>.zip`: the programs, the plugin,
-  `install.ps1`, the guides, the example and the build-campaign skill; it refuses binaries that name local folders.
+  BepInEx, `install.ps1`, the guides, the example and the build-campaign skill; it refuses binaries that name local folders.
+  Set the version in `Directory.Build.props` and the plugin's `[BepInPlugin]` first.
+- **BepInEx**: the version is pinned in `tools/bepinex.txt` (URL and SHA-256); `tools/get-bepinex.ps1` puts it in
+  `out\bepinex`, which the plugin compiles against and packaging bundles. To move to a newer BepInEx, change the pin, run
+  `tools/setup-test.ps1`, and check `Patched ...` in the game.
 - Contributions: keep the rules above, add a test, and update the docs (README, RESEARCH, ROADMAP, AGENT-GUIDE when the
   description format changes).
 
@@ -220,9 +227,11 @@ feeds broken descriptions.
 ```
 ctool pack <campaign folder> <out.zip> [--requires <campaign folder>]... [--force] [--plugin <dll>]
 ```
-Checks the campaign, then writes one zip: `Campaigns\<name>\...`, the plugin (`BepInEx\plugins\UnderrailCampaign`) and
-`INSTALL.txt` (install BepInEx, unzip into the game folder, start with `BepInEx.NET.Framework.Launcher.exe`). Players need
-their own game and BepInEx; no game source, no code per campaign. The checks (errors stop the packaging):
+Checks the campaign, then writes one zip: `Campaigns\<name>\...`, the plugin (`BepInEx\plugins\UnderrailCampaign`),
+`INSTALL.txt`, and `Install.cmd` with `install\` (the installer scripts and the bundled BepInEx). Players need only their own
+game: they unzip, double-click `Install.cmd` (it finds the game, sets up BepInEx and its config if needed, copies the loader and
+the campaign, warns about missing required campaigns, makes the **Launch UnderRail (with campaigns)** shortcut;
+`Install.cmd -Remove` removes the campaign) and play. No game source, no code per campaign. The checks (errors stop the packaging):
 - every data file reads with the game's serializer; no file holds a path from this machine (`C:\Users\...`);
 - the zone check on every campaign zone; placed NPCs' dialogs exist; NPC palette items have their definitions;
 - dialogs: quests they start / complete / fail exist, zones they take the player to exist; old compressed dialogs go in

@@ -31,7 +31,7 @@ namespace Underrail.Campaign.UI
             var body = new StackPanel { Margin = new Thickness(16) };
             body.Children.Add(new TextBlock { Text = $"Package {name} for players", FontSize = 18, FontWeight = FontWeights.SemiBold });
             body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = R("Dim"), Margin = new Thickness(0, 4, 0, 10), Text =
-                "One zip: the campaign, the campaign loader (the plugin, the same for every campaign) and INSTALL.txt. Players need their own game and BepInEx; they unzip into the game folder and start the game with BepInEx's launcher." });
+                "One zip: the campaign, the campaign loader (the plugin, the same for every campaign), BepInEx and Install.cmd. Players need only their own game: they unzip, double-click Install.cmd (it finds the game and sets up BepInEx) and start the game with \"Launch UnderRail (with campaigns)\"." });
 
             // Campaigns this one is built on.
             var others = Directory.GetDirectories(Path.GetDirectoryName(campaignFolder))
@@ -100,6 +100,7 @@ namespace Underrail.Campaign.UI
                 var issues = await RunCheck();
                 if (issues.Any(i => i.Severity == Severity.Error) && anyway.IsChecked != true) return;
                 if (!File.Exists(plugin)) { status.Text = $"The plugin isn't installed ({plugin}): run the installer first."; return; }
+                if (BepInExBundle.Find() == null) { status.Text = "The bundled BepInEx is missing next to the tools: run the installer again."; return; }
                 var dialog = new Microsoft.Win32.SaveFileDialog { FileName = name + ".zip", Filter = "Zip (*.zip)|*.zip", Title = "Package " + name,
                     InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
                 if (dialog.ShowDialog(_open) != true) return;
@@ -107,7 +108,7 @@ namespace Underrail.Campaign.UI
                 {
                     var package = Package();
                     await Task.Run(() => package.Write(dialog.FileName, plugin));
-                    status.Text = $"Packaged {dialog.FileName} ({new FileInfo(dialog.FileName).Length / 1024} KB). INSTALL.txt inside tells players what to do.";
+                    status.Text = $"Packaged {dialog.FileName} ({new FileInfo(dialog.FileName).Length / 1024} KB). Players unzip it and double-click Install.cmd (INSTALL.txt explains).";
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {

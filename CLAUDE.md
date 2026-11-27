@@ -7,16 +7,20 @@ Building a campaign from a description: AGENT-GUIDE.md and the build-campaign sk
 
 Windows (PowerShell):
 ```
-powershell -ExecutionPolicy Bypass -File tools\install.ps1            # build; install plugin + tools; Campaigns\Sample only if missing
+powershell -ExecutionPolicy Bypass -File tools\install.ps1            # build; BepInEx if missing + its cfg; plugin + tools; shortcuts; Campaigns\Sample only if missing
 powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Sample    # regenerate Campaigns\Sample: it holds the person's own edits, ask first
-powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Remove
+powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Remove   # [-RemoveBepInEx]: only the BepInEx files it added
 dotnet build UnderrailCampaign.slnx -c Release -v q -nologo "-p:GameDir=<game folder>"   # build only
 ```
-WSL: `tools/install.sh [--sample|--remove]`; build only with `"/mnt/c/Program Files/dotnet/dotnet.exe" build "$(wslpath -w
+WSL: `tools/install.sh [--sample|--remove]` (runs install.ps1); build only with `"/mnt/c/Program Files/dotnet/dotnet.exe" build "$(wslpath -w
 UnderrailCampaign.slnx)" -c Release -v q -nologo`; built .exe files need `chmod +x` before running from WSL.
 
-The game folder is found by `GameLocator` (UNDERRAIL_DIR, then every Steam library, then GOG); `ctool where` shows it. The
-plugin build needs it for BepInEx's dlls (`-p:GameDir=`; the install scripts pass it). Everything targets .NET Framework 4.8 x86
+The game folder is found by `GameLocator` (UNDERRAIL_DIR, then every Steam library, then GOG); `ctool where` shows it; the
+installers use the same order (`tools/UnderrailSetup.ps1`). BepInEx is pinned in `tools/bepinex.txt` (official 6.0.0-pre.2,
+net40 x86, SHA-256); `tools/get-bepinex.ps1` puts it in `out\bepinex`: the plugin compiles against it (else the game folder's,
+`-p:GameDir=`), the installers and every packaged campaign carry it. Release zip: `tools/release.sh <version>` (bump
+`Directory.Build.props` and the plugin's `[BepInPlugin]` version first); builds map source paths to `/_/` (no local folders in
+the binaries). Everything targets .NET Framework 4.8 x86
 on purpose: the tools load the game's own code (a 32-bit .NET Framework program on XNA 4.0) and use it.
 
 ## Rules
@@ -51,7 +55,8 @@ Each takes a scratch folder (created, wiped); `<Sample>` is `<game>\Campaigns\Sa
 | `ctool give-test <dir>` | item catalog, items made from paths, give-item and experience actions, travel |
 | `ctool store-test <dir>` | stores, merchants, start trading, package check of a missing store |
 | `ctool object-test <dir>` | doors and containers (owner, lock with key, contents, random loot, opening job), guarded areas, patrols, hatches: cc22's read in words; new ones saved and read back; zone check; seeing through (view filters, things behind walls) |
-| `ctool pack-test <dir> <Sample>` | packaging: required campaigns, each seeded mistake found, the zip |
+| `ctool pack-test <dir> <Sample>` | packaging: required campaigns, each seeded mistake found, the zip (with Install.cmd, the scripts, BepInEx) |
+| `tools/setup-test.ps1 <dir>.zip <Windows temp dir>` | the installers on fake game folders (after pack-test; 32/64-bit PowerShell both fine): BepInEx added or kept (either layout), BepInEx.cfg entrypoint set/backed up/added, shortcuts (Start menu redirected), -Remove, removing only what was added |
 | `ctool build-test <dir> <examples\example-campaign.json> <Sample>` | the campaign builder: the example builds; broken descriptions are refused at the right spot |
 
 Helpers: `ctool check <campaign> [zone...] [--requires <folder>]` (zone check), `ctool cells <zone.uz> [<layer.uzl>] [--story] [--save <save>] [--tile x,y] [--from x,y|waypoint]` (free tiles as text;
@@ -70,7 +75,7 @@ the game's story layers, a save's own copy, one tile explained, paths), `ctool t
   transition failed" / "Locale with id ... not found" otherwise).
 - Test campaigns sort before the person's own (`Campaigns\AAQuestTest`), are packaged or built there, and are deleted after;
   `Campaigns\Sample` is never touched (compare an md5 list or file dates).
-- Start `<game>\BepInEx.NET.Framework.Launcher.exe`; `BepInEx\LogOutput.log` lists `Patched ...` (14) and every campaign file
+- Start `<game>\BepInEx.NET.Framework.Launcher.exe`; `BepInEx\LogOutput.log` lists `Patched ...` (11) and every campaign file
   loaded. "Unable to create the graphics device" means the screen is locked or asleep. Drive it with `tools/window.ps1
   BepInEx.NET.Framework.Launcher shot|click|move|key ...` (the process name: `title:Underrail` can match a terminal tab);
   batch clicks and wait for log lines (`Loading ...<zone>.uz`); the person may play along. Clicks on tiles: calibrate the

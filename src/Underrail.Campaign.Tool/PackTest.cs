@@ -8,7 +8,7 @@ namespace Underrail.Campaign.Tool
 {
     /// <summary>Packaging: a clean test campaign packs with no errors; each seeded mistake is found (unknown quest, travel to a
     /// missing zone, a path from this machine, an NPC item without its definition, a placed NPC's missing dialog); the zip holds
-    /// the campaign, the plugin and INSTALL.txt, with dialogs uncompressed.</summary>
+    /// the campaign, the plugin, INSTALL.txt, Install.cmd with the installer scripts and the bundled BepInEx, with dialogs uncompressed.</summary>
     internal static class PackTest
     {
         public static void Run(GameRuntime game, string campaign, string sampleCampaign, string pluginDll)
@@ -37,6 +37,16 @@ namespace Underrail.Campaign.Tool
                 Check(names.Contains("INSTALL.txt") && names.Contains("BepInEx/plugins/UnderrailCampaign/Underrail.Campaign.Plugin.dll")
                     && names.Any(n => n.StartsWith($"Campaigns/{package.Name}/data/Maps/Locale/Static/qt_room.uz")) && !(head[24] == 0x1f && head[25] == 0x8b),
                     $"zip: {names.Count} files, campaign + plugin + INSTALL.txt, dialogs uncompressed");
+                string script;
+                using (var r = new StreamReader(z.GetEntry("install/install-campaign.ps1").Open())) script = r.ReadToEnd();
+                string requires;
+                using (var r = new StreamReader(z.GetEntry("install/requires.txt").Open())) requires = r.ReadToEnd();
+                Check(names.Contains("Install.cmd") && names.Contains("install/UnderrailSetup.ps1") && script.Contains("Install-BepInEx")
+                    && requires.Trim() == "Sample" && note.Contains("Install.cmd"),
+                    "installer: Install.cmd, install\\install-campaign.ps1 + UnderrailSetup.ps1, requires.txt names Sample");
+                Check(names.Contains("install/bepinex/BepInEx.NET.Framework.Launcher.exe") && names.Contains("install/bepinex/BepInEx/core/BepInEx.Core.dll")
+                    && names.Contains("install/bepinex/BepInEx/LICENSE-BepInEx.txt"),
+                    "BepInEx bundled: launcher, core, LGPL license");
             }
 
             // Seeded mistakes.

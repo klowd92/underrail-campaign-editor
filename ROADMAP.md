@@ -22,7 +22,7 @@ What a campaign needs, and where the tools stand. ✅ works (tested in the game)
 | Quests | ✅ | Quests window and `ctool build`; registered by the plugin; start / complete / fail; verified (journal, experience, failing). Quest steps: variables. |
 | Items | 🟡 | The game's 1,463 items: required, taken, given, sold, worn. Missing: new items. |
 | Building from a description (agents) | ✅ | `ctool build` + AGENT-GUIDE.md + the example + the build-campaign skill; the example verified in the game up to the tunnel fight. |
-| Playing it, sharing it | ✅ | Plugin; `ctool pack` and the Package button (checks, zip, INSTALL.txt, required campaigns); verified from a zip install. Installers for Windows (`install.ps1`) and WSL. |
+| Playing it, sharing it | ✅ | Plugin; `ctool pack` and the Package button (checks, zip, INSTALL.txt, required campaigns); verified from a zip install. Installers for Windows (`install.ps1`) and WSL; BepInEx bundled and set up by them and by each campaign zip's `Install.cmd`. |
 | Game updates | ✅ | `ctool bindings` (17 links; every game character read), the plugin's patch log, the test suite (CLAUDE.md). |
 
 ## TODO
@@ -55,13 +55,14 @@ Features, roughly by value (for building proper maps first):
 12. A campaign-wide variable list; a dialog test player; a play-test button (postponed).
 13. Asset studio: several models on one picture, translucency (`Alpha`), edge walls around an area (prototype: `ctool floor-map`).
 
-For sharing: a release zip (`app\` tools, `plugin\`, `tools\install.ps1`, the guides, the example, the skill); install.ps1
-already installs from that layout. Not starting a new game inside a campaign: not needed (the person, 2026-10-31).
+For sharing: a release zip (`app\` tools, `plugin\`, `bepinex\`, `tools\install.ps1`, the guides, the example, the skill:
+`tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).
 
 ## Status and insights (2026-10-31)
 
 - **Plug-and-play for players.** Everything the tools make is game data the game's own engine runs. A player needs the game,
-  BepInEx, the plugin (the same for every campaign) and the campaign folder; no game source, no code per campaign.
+  BepInEx, the plugin (the same for every campaign) and the campaign folder, all in the campaign zip with `Install.cmd`; no
+  game source, no code per campaign.
 - **Portable.** Campaign files hold no machine paths; the tools and installers find the game in any Steam library or GOG.
 - **Why .NET Framework 4.8.** The tools load the game's own code (32-bit .NET Framework on XNA) and use its serializer, item
   factory and logic; that is what makes every file load in the game and survive updates. Newer .NET can't host it.
@@ -71,6 +72,10 @@ already installs from that layout. Not starting a new game inside a campaign: no
   once-triggers' leave jobs, experience scaling, autosaves on every zone change, characters hidden out of sight.
 
 ## Done
+- Public release (2026-11-27): GitHub repo and releases (`tools/release.sh`), builds free of local paths (`Directory.Build.props`);
+  BepInEx 6.0.0-pre.2 pinned (`tools/bepinex.txt`) and bundled; installers (`UnderrailSetup.ps1`: game finding, BepInEx added or
+  kept, `BepInEx.cfg` entrypoint, "Launch UnderRail (with campaigns)" shortcuts, removal of only what was added); campaign zips
+  carry `Install.cmd`; `tools/setup-test.ps1`.
 - Sharing and polish (2026-10-31): Steam-first game finding (`GameLocator`, `ctool where`), the ? About button and disclaimers, `tools/install.ps1`, MIT license, docs for developers; trigger travel job (`ZTJ`); merchants and creatures verified in the game with the example campaign.
 - Campaign builder for agents (2026-10-31): `ctool build` from one JSON description (zones, walls, objects, creatures, NPCs with gear, dialogs, triggers, quests, stores, edits of existing zones), lookup commands, AGENT-GUIDE.md, examples/example-campaign.json, the build-campaign skill, `ctool build-test`.
 - Merchants and the Package button (2026-10-31): stores (Stores window, `StoreDocument`), Merchant field, merchant aspect on placement, start-trading action, store loader in the plugin, package checks for stores; Package window in the map editor and NPC studio; `ctool store-test`.

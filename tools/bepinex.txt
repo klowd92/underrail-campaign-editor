@@ -1,0 +1,7 @@
+# The BepInEx bundled with the tools and with every packaged campaign (tools/get-bepinex.ps1 fetches and checks it).
+# Official build: BepInEx 6 for .NET Framework 4.0, Windows x86 (underrail.exe is 32-bit). License: LGPL-2.1.
+version=6.0.0-pre.2
+url=https://github.com/BepInEx/BepInEx/releases/download/v6.0.0-pre.2/BepInEx-NET.Framework-net40-win-x86-6.0.0-pre.2.zip
+sha256=6e9645c5b45d3f88770361ad0b23ad198730ee8b280d6cba5f779ff951be023a
+license_url=https://raw.githubusercontent.com/BepInEx/BepInEx/v6.0.0-pre.2/LICENSE
+license_sha256=f2ceca48af033d8adf337a8f9453e633cfad10a1f8c9fec2e5ae55a2d8ffe952

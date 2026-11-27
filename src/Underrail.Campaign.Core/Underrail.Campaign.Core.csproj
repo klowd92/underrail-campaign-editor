@@ -15,6 +15,12 @@
     <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
 
+  <!-- The installer scripts packaged into every campaign zip (CampaignPackage): one copy, in tools\. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\tools\UnderrailSetup.ps1" LogicalName="UnderrailSetup.ps1" />
+    <EmbeddedResource Include="..\..\tools\install-campaign.ps1" LogicalName="install-campaign.ps1" />
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="Microsoft.Xna.Framework">
       <HintPath>C:\Windows\Microsoft.NET\assembly\GAC_32\Microsoft.Xna.Framework\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.dll</HintPath>

@@ -377,6 +377,30 @@ Other trigger kinds seen in cc22 (from the code, `a1w`, `bop`):
   bool), removes void (effect), lists `Get<T>`. The creature aspect's public void (string) sets the look (CEA:M) and
   refreshes the sprites. The rider's previous look and ride (plain text) live in the character's `CustomProperties`, which
   saves keep.
+- **Status actions (corrected 2026-11-29, in the game).** A status effect's Expired/Removed/Applied/Tick actions run through
+  the creature aspect's private void (string, status effect, context), which looks up *action types* (classes with a name
+  attribute), not the script table ("Failed to retrieve action type for status effect component action"). The plugin
+  patches it: names starting with `Campaign.` run the campaign scripts. A creature's character at run time sits behind a
+  live `IProvider<character>` (`dsx`), not the files' `SAP` wrapper: reach it through the interface's one method.
+- **Weapon attacks vs. creature abilities (2026-11-29, code reading; the in-game flamer A confirmed the symptoms).**
+  Weapon attacks (Aimed Shot, Chainsaw, Sweep, Attack Ground) derive from one base (`bon`) whose usable-check `hm(context)`
+  requires an active weapon (`Offense` real property) and, for weapon-specific ones, that the active weapon's item grants
+  the ability (`EI:QC`); AP (`hi`) and range (`f0`) are the weapon's. Creature abilities (`c0z`: the ThreadBot's
+  Flamethrower `dw7`) have fixed numbers: damage a static (context) → DamageRange (Heat 18–33), range 6, 20 AP, and no
+  weapon check, so a weapon granting one gives it from either hand. The abilities window groups by source: abilities
+  granted by equipped items under "Gear" (the grenade launcher's Attack Ground too), a weapon type's own under "Attacks";
+  every ability's category (`bg()`) is the same. Ability icons are the icon set's named icons keyed by the technical name
+  (`AimedShot`, `Burst`, `ChainsawAttack`); `ThreadBotFlamethrowerAttack` has none. The flame itself is the action type
+  `ThreadBotFlamethrowerAttack` (`cd3`) running `cov`: a stream of `pyroStream` particles from the attacker at 0.9 of its
+  height (es2) to the target point; every fourth particle hits tiles within 1.5 for the ability's damage, burning with
+  chance 0.2 (`dw7.f`), damage type Heat, "PsionicSource" Metathermics.
+- **A proper flamethrower, as plugin building blocks (proposed):** (1) weapon-bound creature abilities: when an ability is
+  granted by a weapon (EI:QC of an item in a weapon slot), the plugin's patch of the shared usable-check refuses it unless
+  that weapon is the active one (red, as Attack Ground); (2) the weapon's numbers: patches of the flamethrower's damage,
+  range and AP overrides (found through the weapon-attack base's overrides of the same base methods) return the active
+  weapon's damage (WI:D), range (WI:MR) and AP (WI:AP), burning chance from its on-hit; (3) campaign named icons: the plugin
+  merges a campaign's `data\Icons\campaign.iconset` (the game's own format) into the icon set, so an ability's technical
+  name gets an icon; (4) the stream's start (0.9 of the height) could be raised to a weapon's muzzle later.
 - **Code in the plugin, not in campaigns.** New behaviour belongs in the one campaign plugin as general, data-driven
   building blocks (a "mount" job and status, a "flame cone" capability with numbers), registered with the game's
   serializer (patch the binder's tag lookup) so campaigns stay data. Saves that hold the new types then need the plugin.
@@ -535,6 +559,11 @@ A lit test room built by `ctool build`, played by the person (the theft and stor
 - A placed NPC stores its built character (with gear) in the zone layer; `GICEA` (generated inventory) records the roll.
 
 ### Pitfalls found in the game (2026-10-31)
+
+- **2 GB with the launcher (2026-11-28).** underrail.exe is large-address-aware (up to 4 GB on 64-bit Windows); BepInEx's
+  .NET Framework launcher, whose process hosts the game, is not, so the game had 2 GB: big zones (Core City, a campaign
+  with large art) failed with OutOfMemoryException ("Zone transition failed", the game exits). The installers set the
+  flag on the launcher (`Set-LauncherLargeAddressAware`, original kept as `.before-campaigns`).
 
 - A placed NPC's dialog aspect must be keyed by its base type `AEA3` (see Character definitions), with `LCAEA:ACBQA` on.
 - Dialog files must be uncompressed (see Dialog model). Zones, layers and most other files may be gzipped.

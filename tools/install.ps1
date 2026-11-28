@@ -53,6 +53,7 @@ function Install {
     # 1. BepInEx and its config, in the game folder.
     $bepinex = Install-BepInEx $game $payload
     $cfg = Set-BepInExEntrypoint $game
+    $memory = Set-LauncherLargeAddressAware $game
 
     # 2. The campaign loader (BepInEx plugin) and the campaigns folder.
     New-Item -ItemType Directory -Force (Join-Path $game 'BepInEx\plugins\UnderrailCampaign'), (Join-Path $game 'Campaigns'), $tools | Out-Null
@@ -95,6 +96,7 @@ function Install {
     Write-Host "  In the game folder ($game):"
     Write-Host "    $bepinex"
     Write-Host "    $cfg"
+    Write-Host "    $memory"
     Write-Host '    Campaign loader: BepInEx\plugins\UnderrailCampaign'
     Write-Host "    Campaigns folder: Campaigns (Sample campaign $sampleNote)"
     Write-Host '    Shortcut: Launch UnderRail (with campaigns)'

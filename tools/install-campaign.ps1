@@ -27,6 +27,7 @@ try {
 
     Write-Host (Install-BepInEx $game (Join-Path $PSScriptRoot 'bepinex'))
     Write-Host (Set-BepInExEntrypoint $game)
+    Write-Host (Set-LauncherLargeAddressAware $game)
 
     # The campaign loader is the same for every campaign: keep an installed one when it's newer.
     $plugin = Get-ChildItem (Join-Path $package 'BepInEx\plugins\UnderrailCampaign') -Filter *.dll | Select-Object -First 1

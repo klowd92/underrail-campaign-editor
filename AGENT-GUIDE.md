@@ -269,7 +269,8 @@ Variables are the game's: shared by every dialog and trigger, saved with the gam
   "like": "weapons\\steelcrowbar",                 // a game item (path, code or name) or an earlier campaign item: the copy keeps
                                                   // its kind, animations, sounds, slot, and every number not given here
   "name": "Baseball Bat", "description": "Ash wood, taped grip.",
-  "icon": "art\\bat.png",                          // a picture next to the description (fitted into 33x33), or another item
+  "icon": "art\\bat.png",                          // a picture next to the description (fitted into 33x33), a named icon of the
+                                                  // game's ("Helmet.Goggles.M:Nightvision"), or another item
                                                   // (its icon: "weapons\\rollingpin"); none: the icon of the item it's like
   "level": 4, "value": 120, "weight": 2.5, "stack": 1,
   // weapons only (the item it's like must be one):

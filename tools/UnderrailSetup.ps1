@@ -104,6 +104,30 @@ function Set-BepInExEntrypoint([string]$game) {
     return "BepInEx.cfg: set to start underrail.exe ($was; old file kept as $(Split-Path -Leaf $backup))"
 }
 
+# The game (underrail.exe) is large-address-aware: on 64-bit Windows it may use 4 GB, and its bigger zones need more than 2 GB.
+# BepInEx's launcher hosts it in its own process, whose exe isn't marked so: the game then runs out of memory on zone changes
+# ("Zone transition failed", OutOfMemoryException in BepInEx\LogOutput.log). Sets the flag (IMAGE_FILE_LARGE_ADDRESS_AWARE, 0x20
+# in the PE file header's Characteristics) on the launcher, keeping the original as .before-campaigns.
+function Set-LauncherLargeAddressAware([string]$game) {
+    $exe = Join-Path $game 'BepInEx.NET.Framework.Launcher.exe'
+    if (-not (Test-Path $exe)) { return 'Launcher memory: no launcher to set' }
+    $bytes = [IO.File]::ReadAllBytes($exe)
+    if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { return 'Launcher memory: not a program file, left as it is' }
+    $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+    if ($pe -le 0 -or $pe + 24 -gt $bytes.Length -or [BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550) { return 'Launcher memory: not a program file, left as it is' }
+    $flags = [BitConverter]::ToUInt16($bytes, $pe + 22)
+    if ($flags -band 0x20) { return 'Launcher memory: already up to 4 GB' }
+    # Keep the original only when it was there before (a launcher this installer added is removed with -RemoveBepInEx).
+    $manifest = Join-Path $game $script:Manifest
+    $ours = (Test-Path $manifest) -and ((Get-Content $manifest) -contains 'BepInEx.NET.Framework.Launcher.exe')
+    $backup = "$exe.before-campaigns"
+    if (-not $ours -and -not (Test-Path $backup)) { Copy-Item $exe $backup }
+    $flags = $flags -bor 0x20
+    $bytes[$pe + 22] = [byte]($flags -band 0xFF); $bytes[$pe + 23] = [byte](($flags -shr 8) -band 0xFF)
+    [IO.File]::WriteAllBytes($exe, $bytes)
+    return "Launcher memory: set to up to 4 GB, as the game itself$(if (-not $ours) { ' (original kept as BepInEx.NET.Framework.Launcher.exe.before-campaigns)' })"
+}
+
 # "Launch UnderRail (with campaigns)" in the game folder and the Start menu: BepInEx's launcher, with the game's icon.
 function New-CampaignShortcuts([string]$game) {
     $shell = New-Object -ComObject WScript.Shell

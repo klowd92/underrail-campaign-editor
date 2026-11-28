@@ -25,7 +25,9 @@ namespace Underrail.Campaign.Core
         /// <summary>Mount (or, when riding, dismount): the look becomes another body, a riding buff applies; one fuel item buys
         /// some minutes of riding, then the next is used up, and without fuel the rider gets off.</summary>
         public const string Mount = "Campaign.Mount";
-        /// <summary>The riding buff's expiry action: refuel or dismount.</summary>
+        /// <summary>The riding buff's expiry action: refuel or dismount. (A status effect's actions run through the creature
+        /// aspect's private void (string, status effect, context), which looks up action types, not scripts: the plugin patches it
+        /// so names starting with Campaign. run here.)</summary>
         public const string MountExpired = "Campaign.MountExpired";
         /// <summary>The riding buff's removal action: the old look back.</summary>
         public const string MountRemoved = "Campaign.MountRemoved";
@@ -96,6 +98,9 @@ namespace Underrail.Campaign.Core
             CharacterHolder = Il.FieldForKeyInHierarchy(Creature, "CEA:C");
             var lookField = Il.FieldForKeyInHierarchy(Creature, "CEA:M");
             LookField = lookField;
+            StatusActions = One(Creature.GetMethods(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(m => m.ReturnType == typeof(void)
+                && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == typeof(string) && m.GetParameters()[1].ParameterType == StatusEffect
+                && m.GetParameters()[2].ParameterType != typeof(Dictionary<string, object>)), "the creature's status effect action runner void (string, status effect, context)");
             LookSetter = One(Creature.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(m => m.ReturnType == typeof(void)
                 && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string) })
                 && Il.Read(m).Any(i => i.OpCode == OpCodes.Stfld && SafeField(m.Module, i.Token) == lookField)), "the creature's look setter void (string) storing CEA:M");
@@ -126,9 +131,9 @@ namespace Underrail.Campaign.Core
         public MethodInfo StatusGet { get; }
         public Type Creature { get; }
         public FieldInfo CharacterHolder { get; }
-        private readonly Dictionary<Type, FieldInfo> _characterValue = new Dictionary<Type, FieldInfo>();
         public FieldInfo LookField { get; }
         public MethodInfo LookSetter { get; }
+        public MethodInfo StatusActions { get; }
         public Type Item { get; }
         public FieldInfo ItemCode { get; }
         public MethodInfo BagItems { get; }
@@ -148,16 +153,16 @@ namespace Underrail.Campaign.Core
             return aspects?.Cast<object>().FirstOrDefault(a => Creature.IsInstanceOfType(a));
         }
 
-        /// <summary>The character of a creature aspect: CEA:C holds a wrapper (declared as an interface) whose SAP:V is it.</summary>
+        /// <summary>The character of a creature aspect: CEA:C holds a provider (declared as the game's IProvider&lt;character&gt;: a
+        /// serialized wrapper in data files, a live reference in the game) whose one method returns it.</summary>
         public object CharacterOf(object creature)
         {
             var holder = creature == null ? null : CharacterHolder.GetValue(creature);
             if (holder == null) return null;
-            FieldInfo value;
-            lock (_characterValue)
-                if (!_characterValue.TryGetValue(holder.GetType(), out value))
-                    _characterValue[holder.GetType()] = value = Il.FieldForKeyInHierarchy(holder.GetType(), "SAP:V");
-            return value.GetValue(holder);
+            var provider = CharacterHolder.FieldType;
+            var get = provider.IsInterface ? provider.GetMethods().Single(m => m.GetParameters().Length == 0 && m.ReturnType != typeof(void))
+                : provider.GetInterfaces().Where(i => i.IsGenericType && i.GetMethods().Length == 1).Select(i => i.GetMethods()[0]).First();
+            return get.Invoke(holder, null);
         }
 
         public object StatusEffectsOf(object character) => character.GetType().GetProperty("StatusEffects").GetValue(character, null);

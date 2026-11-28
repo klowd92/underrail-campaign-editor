@@ -49,6 +49,8 @@ Check ((Test-Path "$fresh\Launch UnderRail (with campaigns).lnk") -and (Test-Pat
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$fresh\Launch UnderRail (with campaigns).lnk")
 Check ($lnk.TargetPath -eq "$fresh\BepInEx.NET.Framework.Launcher.exe" -and $lnk.WorkingDirectory -eq $fresh) 'fresh: the shortcut starts BepInEx in the game folder'
 Check ((Get-Content "$fresh\BepInEx\installed-by-underrail-campaigns.txt").Count -ge 12) 'fresh: the added BepInEx files are listed for removal'
+$launcher = [IO.File]::ReadAllBytes("$fresh\BepInEx.NET.Framework.Launcher.exe"); $pe = [BitConverter]::ToInt32($launcher, 0x3C)
+Check ((([BitConverter]::ToUInt16($launcher, $pe + 22)) -band 0x20) -and -not (Test-Path "$fresh\BepInEx.NET.Framework.Launcher.exe.before-campaigns")) 'fresh: the launcher may use 4 GB, as the game (no backup of our own copy)'
 Check ($r.Out -match "needs the campaign") 'fresh: warns about a required campaign that is missing'
 $streams = Get-Item "$fresh\BepInEx\plugins\UnderrailCampaign\Underrail.Campaign.Plugin.dll" -Stream * | Where-Object Stream -eq 'Zone.Identifier'
 Check (-not $streams) 'fresh: copied dlls carry no "from the internet" mark'

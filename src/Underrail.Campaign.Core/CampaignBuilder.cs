@@ -295,6 +295,12 @@ namespace Underrail.Campaign.Core
                     break;
                 }
             }
+            // The tooltip's "Use:" line shows the description: say what it does when the description doesn't.
+            if (string.IsNullOrEmpty(use.Description))
+                use.Description = use.Script == CampaignScripts.Buff
+                    ? $"{use.Parameters[CampaignScripts.Name]} {((int)use.Parameters[CampaignScripts.Minutes] > 0 ? $"for {use.Parameters[CampaignScripts.Minutes]} minutes" : "until used again")}"
+                    : use.Script == CampaignScripts.Mount ? $"{use.Parameters[CampaignScripts.Name]}; use again to get off"
+                    : use.Script == CampaignScripts.RemoveBuff ? "Ends the effect" : use.Title;
             return use;
         }
 
@@ -347,6 +353,7 @@ namespace Underrail.Campaign.Core
                 try { return CampaignItems.SaveIcon(_campaign, id, file); }
                 catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(w, $"can't make an icon of '{file}': {ex.Message}"); }
             }
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;   // the game's named icons: Helmet.Goggles.M:Nightvision
             var other = Item(text, w);
             var icon = ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
             return icon;

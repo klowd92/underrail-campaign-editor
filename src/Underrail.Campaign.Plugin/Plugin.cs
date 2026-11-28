@@ -15,7 +15,7 @@ namespace Underrail.Campaign.Plugin
     /// zones, zone layers, dialogs, locale definitions, characters, stores, items, quests, sprite models and textures; and
     /// runs the campaign scripts (items' uses: buffs, mounts). Run the game with BepInEx.NET.Framework.Launcher.exe.
     /// </summary>
-    [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.0.3")]
+    [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.1.0")]
     public sealed class CampaignPlugin : BasePlugin
     {
         internal static ManualLogSource Logger;
@@ -86,6 +86,7 @@ namespace Underrail.Campaign.Plugin
                 var links = new Underrail.Campaign.Core.ScriptLinks(assembly, Game.Tag);
                 CampaignScriptHost.Install(links);
                 Patch("named scripts", () => links.ScriptLookup, prefix: nameof(Patches.EnsureScripts));
+                Patch("status effect actions", () => links.StatusActions, prefix: nameof(Patches.RunStatusAction));
             }
             catch (Exception ex)
             {
@@ -202,6 +203,15 @@ namespace Underrail.Campaign.Plugin
         }
 
         internal static void EnsureScripts(MethodBase __originalMethod) => CampaignScriptHost.EnsureScripts(__originalMethod);
+
+        /// <summary>A status effect's action named Campaign.* (a campaign buff's expiry or removal) runs the campaign script; the
+        /// game's own action types are looked up as before.</summary>
+        internal static bool RunStatusAction(object __instance, string __0, object __1)
+        {
+            if (string.IsNullOrEmpty(__0) || !__0.StartsWith(Underrail.Campaign.Core.CampaignScripts.Prefix, StringComparison.Ordinal)) return true;
+            CampaignScriptHost.RunStatusAction(__instance, __0, __1);
+            return false;
+        }
 
         internal static void RedirectFirstArgument(ref string __0) => __0 = Redirect(__0);
 

@@ -57,7 +57,7 @@ Each takes a scratch folder (created, wiped); `<Sample>` is `<game>\Campaigns\Sa
 | `ctool store-test <dir>` | stores, merchants, start trading, package check of a missing store |
 | `ctool object-test <dir>` | doors and containers (owner, lock with key, contents, random loot, opening job), guarded areas, patrols, hatches: cc22's read in words; new ones saved and read back; zone check; seeing through (view filters, things behind walls) |
 | `ctool pack-test <dir> <Sample>` | packaging: required campaigns, each seeded mistake found, the zip (with Install.cmd, the scripts, BepInEx) |
-| `tools/setup-test.ps1 <dir>.zip <Windows temp dir>` | the installers on fake game folders (after pack-test; 32/64-bit PowerShell both fine): BepInEx added or kept (either layout), BepInEx.cfg entrypoint set/backed up/added, shortcuts (Start menu redirected), -Remove, removing only what was added |
+| `tools/setup-test.ps1 <dir>.zip <Windows temp dir>` | the installers on fake game folders (after pack-test; 32/64-bit PowerShell both fine): BepInEx added or kept (either layout), BepInEx.cfg entrypoint set/backed up/added, the launcher made large-address-aware, shortcuts (Start menu redirected), -Remove, removing only what was added |
 | `ctool build-test <dir> <examples\example-campaign.json> <Sample>` | the campaign builder: the example builds; broken descriptions are refused at the right spot |
 
 Helpers: `ctool check <campaign> [zone...] [--requires <folder>]` (zone check), `ctool cells <zone.uz> [<layer.uzl>] [--story] [--save <save>] [--tile x,y] [--from x,y|waypoint]` (free tiles as text;
@@ -77,7 +77,8 @@ the game's story layers, a save's own copy, one tile explained, paths), `ctool t
 - Test campaigns sort before the person's own (`Campaigns\AAQuestTest`), are packaged or built there, and are deleted after;
   `Campaigns\Sample` is never touched (compare an md5 list or file dates).
 - Start `<game>\BepInEx.NET.Framework.Launcher.exe`; `BepInEx\LogOutput.log` lists `Patched ...` (13) and `Campaign scripts: ...` and every campaign file
-  loaded. "Unable to create the graphics device" means the screen is locked or asleep. Drive it with `tools/window.ps1
+  loaded. "Unable to create the graphics device" means the screen is locked or asleep; OutOfMemoryException on zone changes means the
+  launcher lost its large-address-aware flag (the installers set it). Drive it with `tools/window.ps1
   BepInEx.NET.Framework.Launcher shot|click|move|key ...` (the process name: `title:Underrail` can match a terminal tab);
   batch clicks and wait for log lines (`Loading ...<zone>.uz`); the person may play along. Clicks on tiles: calibrate the
   view from two known tiles (tile center = origin + zoom·((x−y)·48, (x+y+1)·24)); clicks under the hotbar hit the UI; the

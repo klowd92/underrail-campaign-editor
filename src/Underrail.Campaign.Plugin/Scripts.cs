@@ -74,6 +74,27 @@ namespace Underrail.Campaign.Plugin
             }
         }
 
+        /// <summary>A campaign buff's action (its expiry or removal), from the creature aspect whose status effect it is.</summary>
+        public static void RunStatusAction(object creature, string name, object statusEffect)
+        {
+            try
+            {
+                var character = _links.CharacterOf(creature);
+                if (character == null) { CampaignPlugin.Logger.LogWarning($"{name}: no character to act on"); return; }
+                var args = new Dictionary<string, object> { ["StatusEffect"] = statusEffect };
+                switch (name)
+                {
+                    case CampaignScripts.MountExpired: MountExpired(character, creature, args); break;
+                    case CampaignScripts.MountRemoved: MountRemoved(character, creature, args); break;
+                    default: CampaignPlugin.Logger.LogWarning($"{name}: not a status effect action"); break;
+                }
+            }
+            catch (Exception ex)
+            {
+                CampaignPlugin.Logger.LogError($"{name} failed: {ex.GetBaseException()}");
+            }
+        }
+
         private static bool IsPlayer(object entity)
             => entity != null && entity.GetType().GetProperty("IsPlayer")?.GetValue(entity, null) is bool p && p;
 
@@ -105,14 +126,13 @@ namespace Underrail.Campaign.Plugin
         private static void Mount(object character, object creature, Dictionary<string, object> args)
         {
             var code = Text(args, CampaignScripts.Code);
-            if (_links.Buffs(character, code).Count > 0)
+            // Riding (the buff is on), or still in the vehicle's look without it (the buff ended some other way): get off.
+            if (_links.Buffs(character, code).Count > 0 || Get(_links.CustomPropertiesOf(character), CampaignScripts.MountState) != null)
             {
                 Dismount(character, creature, code);
                 return;
             }
             if (!Refuel(character, args, out var message)) { CampaignPlugin.Logger.LogInfo(message); Say(character, message); return; }
-            var props = _links.CustomPropertiesOf(character);
-            if (Get(props, CampaignScripts.MountState) == null) Set(props, CampaignScripts.MountState, _links.LookOf(creature) ?? "");
             Ride(character, creature, args);
         }
 
@@ -124,7 +144,8 @@ namespace Underrail.Campaign.Plugin
             var ride = buffCode == null ? null : Get(_links.CustomPropertiesOf(character), RideKey(buffCode)) as string;
             if (ride == null) { RestoreLook(character, creature); return; }
             var rideArgs = Unpack(buffCode.Substring("campaign.".Length), ride);
-            if (!Refuel(character, rideArgs, out var message)) { Say(character, message); RestoreLook(character, creature); return; }
+            if (!Refuel(character, rideArgs, out var message)) { CampaignPlugin.Logger.LogInfo($"{message}: off {rideArgs[CampaignScripts.Code]}"); Say(character, message); RestoreLook(character, creature); return; }
+            CampaignPlugin.Logger.LogInfo($"Refuelled {rideArgs[CampaignScripts.Code]}");
             var effects = ((IEnumerable)_links.StaticEffects.GetValue(buff, null)).Cast<object>().ToList();
             for (int i = 0; i < effects.Count; i++) rideArgs[CampaignScripts.EffectPrefix + i] = effects[i];
             Ride(character, creature, rideArgs);
@@ -150,6 +171,9 @@ namespace Underrail.Campaign.Plugin
         {
             var code = Text(args, CampaignScripts.Code);
             var look = Text(args, CampaignScripts.Look);
+            // The look to come back to (kept across refuels: only the first ride stores it).
+            var props = _links.CustomPropertiesOf(character);
+            if (Get(props, CampaignScripts.MountState) == null) Set(props, CampaignScripts.MountState, _links.LookOf(creature) ?? "");
             if (!string.IsNullOrEmpty(look)) _links.SetLook(creature, look);
             var minutes = string.IsNullOrEmpty(Text(args, CampaignScripts.Fuel)) ? 0 : Number(args, CampaignScripts.MinutesPerFuel);
             var buff = _links.MakeBuff(code, Text(args, CampaignScripts.Name), Text(args, CampaignScripts.Icon), Effects(args), Text(args, CampaignScripts.Description), minutes);

@@ -289,6 +289,8 @@ namespace Underrail.Campaign.Core
                 }
                 if (value.Jobs.Count > 0 && !string.IsNullOrEmpty(value.Script)) throw new ArgumentException("a use runs jobs or a script, not both");
                 if (capList == null) { capList = (IList)Activator.CreateInstance(caps.FieldType); caps.SetValue(Definition, capList); }
+                // The new use replaces the item's own (a compass's reading, a hypo's healing): the game would offer both.
+                foreach (var c in capList.Cast<object>().Where(c => !string.Equals(c.Get("CR:CFTN") as string, UseCapability, StringComparison.OrdinalIgnoreCase)).ToList()) capList.Remove(c);
                 if (!Capabilities.Contains(UseCapability, StringComparer.OrdinalIgnoreCase)) capList.Add(ItemAbilities.Reference(Game, UseCapability));
                 var job = UsageJob();
                 if (job == null)

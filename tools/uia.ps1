@@ -7,9 +7,11 @@ param([Parameter(Mandatory)][string]$Process, [Parameter(Mandatory)][string]$Com
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $proc = Get-Process -Name $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $proc) { Write-Error "No window for process '$Process'"; exit 1 }
-$root = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-$all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-if ($Command -eq 'list') { $all | Where-Object { $_.Current.Name } | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName)  '$($_.Current.Name)'" }; exit 0 }
+# Every top-level window of the process (the main window and the ones it opens: Items, Stores...), the newest first.
+$mine = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+$windows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $mine))
+$all = @(); foreach ($w in $windows) { $all += @($w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) }
+if ($Command -eq 'list') { $all | Where-Object { $_.Current.Name -or $_.Current.AutomationId } | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName)  '$($_.Current.Name)'$(if ($_.Current.AutomationId) { "  #$($_.Current.AutomationId)" })" }; exit 0 }
 if ($Command -eq 'set') {
   $box = $all | Where-Object { $_.Current.AutomationId -eq $Name } | Select-Object -First 1
   if (-not $box) { Write-Error "No control with id '$Name'"; exit 1 }

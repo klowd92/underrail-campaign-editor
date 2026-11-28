@@ -20,7 +20,7 @@ What a campaign needs, and where the tools stand. ✅ works (tested in the game)
 | Doors and containers | ✅ | Map editor and `ctool build`: owner and protectors (theft, who turns hostile), locks (skill, key), contents, random loot by item category, jobs on opening, sounds; guarded areas. Verified in the game (2026-11-01): red theft cursor, the owner turning hostile, lockpicking, contents, random loot, guards attacking in a guarded area. Owned doors and keys: offline only. |
 | Triggers | ✅ | Once / every time, player only, requirements; on enter / leave: variables, dialogs, quests, items, travel. Missing: random encounters, spawning. |
 | Quests | ✅ | Quests window and `ctool build`; registered by the plugin; start / complete / fail; verified (journal, experience, failing). Quest steps: variables. |
-| Items | 🟡 | The game's 1,463 items: required, taken, given, sold, worn. Missing: new items. |
+| Items | 🟡 | The game's 1,463 items: required, taken, given, sold, worn. New items made like a game item: name, description, icon from a picture, level, value, weight, weapon numbers, on-hit effects (`ctool build` items, `ctool item-test`; offline only). Missing: an item editor window, effects in words, seen in the game. |
 | Building from a description (agents) | ✅ | `ctool build` + AGENT-GUIDE.md + the example + the build-campaign skill; the example verified in the game up to the tunnel fight. |
 | Playing it, sharing it | ✅ | Plugin; `ctool pack` and the Package button (checks, zip, INSTALL.txt, required campaigns); verified from a zip install. Installers for Windows (`install.ps1`) and WSL; BepInEx bundled and set up by them and by each campaign zip's `Install.cmd`. |
 | Game updates | ✅ | `ctool bindings` (17 links; every game character read), the plugin's patch log, the test suite (CLAUDE.md). |
@@ -51,9 +51,22 @@ Features, roughly by value (for building proper maps first):
    random loot from other generators (lockpicks, ammo by caliber); usable objects' sides shown on the map.
 10. **NPC feats** (special abilities) in the NPC studio and the description format; "take an item from an NPC" dialog action
     (`T13`, works, used only in tests).
-11. New NPC and creature looks (`.mux` model complexes); new items.
+11. New NPC and creature looks (`.mux` model complexes).
 12. A campaign-wide variable list; a dialog test player; a play-test button (postponed).
 13. Asset studio: several models on one picture, translucency (`Alpha`), edge walls around an area (prototype: `ctool floor-map`).
+14. **New items** (started 2026-11-28; plan agreed with the person):
+    - Phase 1, items from data: done offline (plugin item loader, `ItemDefinition`/`CampaignItems`, the description's `items`,
+      `ctool item`, `ctool hit-effects`, `ctool item-test`, package check). Next: an Items tab in the asset studio; an
+      in-game check (bat and goggles bought from a test merchant, icon, tooltip, swing, save and reload).
+    - Phase 2, effects in words: done offline (2026-11-28): the 85 kinds of static effect the game's items use, in the game's
+      own tooltip words (`ctool effects`), added and edited on items (description `effects`, Items window), armor
+      resistances, penalty and strength.
+    - Phase 3, research: done (RESEARCH.md, Phase 3 research). Items can grant any of the game's 321 abilities (`abilities`,
+      `ctool abilities`): a flamer granting `ThreadBotFlamethrowerAttack` is data only, to try in the game. New ammo items:
+      data; new ammo types: code. Motorcycle: the Dreadnought's mount (hard-wired) shows the recipe; needs code.
+    - Phase 4 (only if the person wants it): new behaviour as general building blocks in the campaign plugin (not per-campaign
+      DLLs): a parameterized mount job and status (motorcycle), registered with the game's serializer; a bike body.
+    - Next: the in-game test zone (bat, flamer with the three flame routes, goggles with effects; save and reload).
 
 For sharing: a release zip (`README.txt` for people, `install.ps1` at the top, the guides, the example, the skill;
 `files\` holds the tools, the plugin and BepInEx: `tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).

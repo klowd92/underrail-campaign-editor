@@ -28,7 +28,12 @@ ctool cells <zone.uz> [<zone_L1.uzl>]                 the zone as text, by the g
                                                       --from x,y|waypoint (- = can't be reached; the walk to each exit)
 ctool characters [filter] [--zones]                   people and creatures to make NPCs from (level, faction, body); filters
                                                       match names too ("six"); --zones adds people placed only in a zone
-ctool items [filter]                                  items: name, code, path
+ctool items [filter] [--campaign <folder>]            items: name, code, path (a campaign's own first)
+ctool item <path|code|name>                           one item's numbers in words: what a new item "like" it starts with
+ctool abilities [filter] [--all]                      abilities items grant (weapons' special attacks, uses); --all: all 321
+ctool hit-effects                                     on-hit effect names (with weapons that have them), damage types, impact speeds
+ctool effects [filter] [--all]                        what equipping an item does: effect kinds, their numbers, the game's
+                                                      items' uses in the game's own words (ctool effects perception)
 ctool stores [name]                                   stores, or one in words
 ctool dialogs [name|filter]                           the game's dialogs, or one as a tree (to learn the style)
 ctool zones [filter] [--light]                        zones (with waypoints when filtered): where to connect into the game;
@@ -65,7 +70,7 @@ the folder for a clean start, to drop what the description no longer names.
   "campaign": "Example",                 // informational; the folder you build into names the campaign
   "requires": ["Sample"],                // campaigns this one builds on (their zones, locales): next to it or in <game>\Campaigns
   "notes": "anything",                   // allowed on every object; ignored
-  "quests":  [ ... ],  "stores": [ ... ],  "npcs": [ ... ],  "dialogs": [ ... ],  "zones": [ ... ]
+  "items": [ ... ],  "quests":  [ ... ],  "stores": [ ... ],  "npcs": [ ... ],  "dialogs": [ ... ],  "zones": [ ... ]
 }
 ```
 JSON has no comments: the `//` above are explanations only. Backslashes in strings are doubled: `"floor\\cavelux"`.
@@ -257,6 +262,43 @@ Variables are the game's: shared by every dialog and trigger, saved with the gam
 { "travel": "ex_den", "waypoint": "from_tunnel" }  dialogs: takes the player; triggers: takes whoever entered
 ```
 
+### items (new items)
+
+```json
+{ "id": "ex_bat",                                 // letters, digits, _ -; the file is Custom\\<campaign>\\ex_bat
+  "like": "weapons\\steelcrowbar",                 // a game item (path, code or name) or an earlier campaign item: the copy keeps
+                                                  // its kind, animations, sounds, slot, and every number not given here
+  "name": "Baseball Bat", "description": "Ash wood, taped grip.",
+  "icon": "art\\bat.png",                          // a picture next to the description (fitted into 33x33), or another item
+                                                  // (its icon: "weapons\\rollingpin"); none: the icon of the item it's like
+  "level": 4, "value": 120, "weight": 2.5, "stack": 1,
+  // weapons only (the item it's like must be one):
+  "damage": [18, 32],                             // mechanical; or [ { "min": 12, "max": 20, "type": "Heat" }, ... ]
+  "actionPoints": 18, "critChance": 0.07, "critDamage": 0.6, "strength": 5, "precision": 0.05,
+  "range": 6, "optimalRange": 4, "burstShots": 5, "burstPrecision": -0.1, "magazine": 30, "energyPerShot": 0, "impactSpeed": "Low",
+  "onHit": [ { "effect": "daze", "chance": 0.15, "power": 1 } ],     // replaces the copied list; [] removes it
+  "specialAttack": "incendiaryBlob", "spreadAngle": 50,   // firing behaviour (ctool hit-effects lists them; null: none) and cone
+  // armor only (vests, helmets, goggles, boots, belts): "strength" is then the strength to wear it
+  "resistances": [ { "type": "Mechanical", "threshold": 8, "percent": 0.2 } ],   // replaces the copied list
+  "armorPenalty": 0.15,
+  // anything worn or held: what equipping it does, added to the copied effects ("keepEffects": false drops those first)
+  "effects": [ { "effect": "MBAFE", "baseAbilityName": "Perception", "value": 2 },
+               { "effect": "MSFE1", "skillName": "Guns", "value": 10 },
+               { "effect": "MMSE", "amount": -0.05 } ],
+  "abilities": [ "ThreadBotFlamethrowerAttack" ] }   // usable while equipped; "keepAbilities": false drops the copied ones
+```
+Abilities: `ctool abilities` lists those the game's equipment grants (Chainsaw, cleave, Sweep, Boom!...); `--all` adds the
+creatures' (ThreadBotFlamethrowerAttack: a flame cone). Those no game item grants are untried for the player: say so.
+Effects: `ctool effects <word>` finds a kind by what it does (`ctool effects perception`, `night`, `movement`) and prints
+its numbers' names and the game's uses: `MBAFE` attribute (+/-), `MSFE1` skill, `DE1` night vision, `MMSE` movement speed
+(a fraction), `MMPE` movement points, `MAPE` action points, `MHF` health, `MDTM` damage taken by type, `I01` immunity,
+`MQSNE` utility slots, `MCC` carry capacity, ... (85 kinds). `"value"` names a kind's `V`. Skill and attribute names are
+the game's (`ctool names`). The build log prints each effect in the game's words ("Perception increased by 2"): read it.
+Then name it anywhere items go, by its id (`"item": "ex_bat"`), name or path. Chances are 0 to 1 (0.07 = 7%); `critDamage`
+0.6 shows as +60%. The item's level sets the weapon skill it asks for. `ctool item <like>` prints the numbers you start
+from; pick a `like` of the same kind (a bat like a crowbar: club animations; a flamer like a machine gun). Damage types,
+impact speeds and on-hit effect names: `ctool hit-effects`. Items have codes `<campaign>_<id>` (what `hasItem` matches).
+
 ### quests
 
 ```json
@@ -318,7 +360,11 @@ verified in the game yet):
   damage (hazards such as gas are scenery and text).
 - New looks for NPCs and creatures: not yet (pick a game body). New floors, walls and objects: yes (ART-GUIDE.md).
 - Feats (special abilities) of NPCs: kept from the character you start from; not editable yet. Patrols and schedules: no.
-- New items: no (the game's 1463 only). Objects are scenery (no new interactive objects).
+- New items: made "like" a game item, with new names, icons, numbers, armor and effects from the game's 85 kinds (`items`).
+  Abilities from the game's 321 (a flamer can grant the robots' flame cone: untried in the game). Not yet: effects and
+  abilities the game doesn't have, new animations, new ammo types (new ammo items of existing types are fine), vehicles, crafting
+  recipes for new items; random loot and the game's own stores never roll them.
+  Objects are scenery (no new interactive objects).
 - Starting a new game inside the campaign: no; the player walks or is taken in from the game world.
 
 ## Testing in the game

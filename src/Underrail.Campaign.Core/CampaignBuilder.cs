@@ -49,6 +49,9 @@ namespace Underrail.Campaign.Core
 
         public string CampaignName => Path.GetFileName(_campaign);
 
+        /// <summary>The folder pictures (item icons) are named relative to: the description file's folder.</summary>
+        public string BaseFolder { get; set; }
+
         /// <summary>Reads a description file (JSON). Its "requires" list adds campaigns this one is built on.</summary>
         public static Dictionary<string, object> Load(string file)
         {
@@ -64,7 +67,11 @@ namespace Underrail.Campaign.Core
         public List<PackageIssue> Build(Dictionary<string, object> spec)
         {
             Directory.CreateDirectory(Path.Combine(_campaign, "data"));
-            Known(spec, "(top)", "campaign", "requires", "quests", "stores", "npcs", "dialogs", "zones", "notes");
+            Known(spec, "(top)", "campaign", "requires", "items", "quests", "stores", "npcs", "dialogs", "zones", "notes");
+            // The campaign's own items, then those of the campaigns it is built on, come before the game's everywhere.
+            Core.Items.UseCampaigns(_game, new[] { _campaign }.Concat(_requires));
+            var items = List(spec, "items", "(top)");
+            for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
             var quests = List(spec, "quests", "(top)");
             if (quests.Count > 0)
             {
@@ -98,6 +105,170 @@ namespace Underrail.Campaign.Core
             for (int i = 0; i < zones.Count; i++) BuildZone(zones[i], $"zones[{i}]");
             var issues = new CampaignPackage(_game, _campaign, _requires).Check();
             return issues;
+        }
+
+        // ================= Items =================
+
+        private static readonly string[] Pictures = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
+
+        private void BuildItem(Dictionary<string, object> o, string w)
+        {
+            Known(o, w, "id", "like", "name", "description", "icon", "level", "value", "weight", "stack", "damage", "actionPoints", "critChance", "critDamage",
+                "strength", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit",
+                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "notes");
+            var id = Id(o, "id", w);
+            var like = Item(Str(o, "like", w), w + ".like");
+            ItemDefinition item;
+            try { item = CampaignItems.Make(_game, _campaign, id, like.Path, Str(o, "name", w)); }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException) { throw new BuildException(w, ex.Message); }
+            if (o.ContainsKey("description")) item.Description = Str(o, "description", w);
+            if (o.ContainsKey("level")) item.Level = Int(o, "level", w, 0);
+            if (o.ContainsKey("value")) item.Value = Num(o, "value", w, 0, 0, 1e7);
+            if (o.ContainsKey("weight")) item.Weight = Num(o, "weight", w, 0, 0, 1000);
+            if (o.ContainsKey("stack")) item.StackSize = Math.Max(1, Int(o, "stack", w, 1));
+            var weaponKeys = new[] { "damage", "actionPoints", "critChance", "critDamage", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit", "specialAttack", "spreadAngle" };
+            var forWeapons = weaponKeys.FirstOrDefault(o.ContainsKey);
+            if (forWeapons != null && !item.IsWeapon) throw new BuildException($"{w}.{forWeapons}", $"weapon numbers are for weapons; '{like.Path}' is not one (\"like\" a weapon: ctool item weapons\\steelcrowbar shows one)");
+            try
+            {
+                if (o.ContainsKey("damage")) item.Damage = Damage(o["damage"], w + ".damage");
+                if (o.ContainsKey("actionPoints")) item.ActionPoints = Int(o, "actionPoints", w, 0);
+                if (o.ContainsKey("critChance")) item.CritChance = Num(o, "critChance", w, 0, 0, 1);
+                if (o.ContainsKey("critDamage")) item.CritDamage = Num(o, "critDamage", w, 0, 0, 10);
+                if (o.ContainsKey("strength"))
+                {
+                    if (item.IsWeapon) item.Strength = Int(o, "strength", w, 0);
+                    else if (item.IsArmor) item.ArmorStrength = Int(o, "strength", w, 0);
+                    else throw new BuildException(w + ".strength", $"strength is for weapons and armor; '{like.Path}' is neither");
+                }
+                if (o.ContainsKey("resistances") || o.ContainsKey("armorPenalty"))
+                {
+                    if (!item.IsArmor) throw new BuildException(w + (o.ContainsKey("resistances") ? ".resistances" : ".armorPenalty"), $"resistances and armor penalty are for armor (vests, helmets, boots, belts...); '{like.Path}' is not armor");
+                    if (o.ContainsKey("resistances")) item.Resistances = List(o, "resistances", w).Select((r, k) =>
+                    {
+                        var rw = $"{w}.resistances[{k}]";
+                        Known(r, rw, "type", "threshold", "percent");
+                        return new ItemResistance { Type = Choice(Str(r, "type", rw), ItemDefinition.DamageTypes(_game), rw + ".type"), Threshold = Int(r, "threshold", rw, 0), Percent = Num(r, "percent", rw, 0, 0, 1) };
+                    }).ToList();
+                    if (o.ContainsKey("armorPenalty")) item.ArmorPenalty = Num(o, "armorPenalty", w, 0, 0, 1);
+                }
+                if (o.ContainsKey("abilities") || o.ContainsKey("keepAbilities"))
+                {
+                    if (!item.IsEquippable) throw new BuildException(w + ".abilities", $"abilities are for things that are worn or held; '{like.Path}' is not");
+                    if (!Bool(o, "keepAbilities", w, true)) item.ClearAbilities();
+                    foreach (var (a, k) in List(o, "abilities", w, raw: true).Select((a, k) => (a, k)))
+                    {
+                        var name = a as string ?? throw new BuildException($"{w}.abilities[{k}]", "an ability's name (ctool abilities lists them)");
+                        if (!ItemAbilities.All(_game).TryGetValue(name, out var info))
+                            throw new BuildException($"{w}.abilities[{k}]", $"no ability '{name}' (ctool abilities <word> --all lists them: Chainsaw, cleave, ThreadBotFlamethrowerAttack...)");
+                        item.AddAbility(info.Name);
+                        _log($"  ability: {info}{(info.GrantedBy.Count == 0 ? " (no game item grants it: try it in the game)" : "")}");
+                    }
+                }
+                if (o.ContainsKey("effects") || o.ContainsKey("keepEffects"))
+                {
+                    if (!item.IsEquippable) throw new BuildException(w + ".effects", $"effects are for things that are worn or held; '{like.Path}' is not");
+                    if (!Bool(o, "keepEffects", w, true)) item.ClearEffects();
+                    foreach (var (e, k) in List(o, "effects", w).Select((e, k) => (e, k)))
+                    {
+                        var made = Effect(e, $"{w}.effects[{k}]");
+                        item.AddEffect(made);
+                        _log($"  effect: {StaticEffects.Words(made)}");
+                    }
+                }
+                if (o.ContainsKey("range")) item.Range = Num(o, "range", w, 0, 0, 100);
+                if (o.ContainsKey("optimalRange")) item.OptimalRange = Num(o, "optimalRange", w, 0, 0, 100);
+                if (o.ContainsKey("precision")) item.Precision = Num(o, "precision", w, 0, -1, 1);
+                if (o.ContainsKey("burstShots")) item.BurstShots = Int(o, "burstShots", w, 0);
+                if (o.ContainsKey("burstPrecision")) item.BurstPrecision = Num(o, "burstPrecision", w, 0, -1, 1);
+                if (o.ContainsKey("magazine")) item.Magazine = Int(o, "magazine", w, 0);
+                if (o.ContainsKey("energyPerShot")) item.EnergyPerShot = Num(o, "energyPerShot", w, 0, 0, 10000);
+                if (o.ContainsKey("impactSpeed")) item.ImpactSpeed = Str(o, "impactSpeed", w);
+                if (o.ContainsKey("specialAttack")) item.SpecialAttack = o["specialAttack"] == null ? null : Str(o, "specialAttack", w);
+                if (o.ContainsKey("spreadAngle")) item.SpreadAngle = o["spreadAngle"] == null ? (int?)null : Int(o, "spreadAngle", w, 0);
+                if (o.ContainsKey("onHit")) item.OnHit = List(o, "onHit", w).Select((h, k) => HitEffect(h, $"{w}.onHit[{k}]")).ToList();
+            }
+            catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
+            if (o.ContainsKey("icon")) item.Icon = Icon(Str(o, "icon", w), id, w + ".icon");
+            CampaignItems.Save(_game, _campaign, id, item);
+            _log($"item {item.Name}: {CampaignItems.LibraryPath(CampaignName, id)} (code {item.Code}, like {like.Path})");
+        }
+
+        private List<ItemDamage> Damage(object v, string w)
+        {
+            // [18, 32] (mechanical), or a list of {"min", "max", "type"}.
+            if (v is object[] a && a.Length == 2 && !(a[0] is Dictionary<string, object>))
+                return new List<ItemDamage> { new ItemDamage { Min = ToInt(a[0], w), Max = ToInt(a[1], w), Type = "Mechanical" } };
+            if (v is object[] list && list.Length > 0)
+                return list.Select((x, k) =>
+                {
+                    var d = Obj(x, $"{w}[{k}]");
+                    Known(d, $"{w}[{k}]", "min", "max", "type");
+                    return new ItemDamage { Min = Int(d, "min", $"{w}[{k}]", 0), Max = Int(d, "max", $"{w}[{k}]", 0),
+                        Type = Choice(Str(d, "type", $"{w}[{k}]", "Mechanical"), ItemDefinition.DamageTypes(_game), $"{w}[{k}].type") };
+                }).ToList();
+            throw new BuildException(w, "expected [min, max] or a list of {\"min\", \"max\", \"type\"}");
+        }
+
+        private ItemHitEffect HitEffect(Dictionary<string, object> h, string w)
+        {
+            Known(h, w, "effect", "chance", "power", "hidden");
+            var name = Str(h, "effect", w);
+            var known = HitEffectNames();
+            var match = known.FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new BuildException(w + ".effect", $"no on-hit effect '{name}' on the game's weapons (ctool hit-effects lists them: {string.Join(", ", known.Take(12))}...)");
+            return new ItemHitEffect { Name = match, Chance = Num(h, "chance", w, 1, 0, 1), Power = Int(h, "power", w, 1), Visible = !Bool(h, "hidden", w, false) };
+        }
+
+        /// <summary>{"effect": "&lt;kind&gt;", parameters...}: kinds and parameter names from ctool effects. Skill and attribute names
+        /// are checked against the game's.</summary>
+        private object Effect(Dictionary<string, object> e, string w)
+        {
+            var tag = Str(e, "effect", w);
+            var kinds = StaticEffects.Kinds(_game);
+            if (!kinds.TryGetValue(tag, out var kind))
+                throw new BuildException(w + ".effect", $"no effect kind '{tag}' (ctool effects lists them with examples: MBAFE attribute, MSFE1 skill, DE1 night vision, MMSE movement speed...)");
+            var logic = new DialogLogic(_game);
+            var values = e.Where(kv => kv.Key != "effect" && kv.Key != "notes").ToDictionary(kv => kv.Key, kv => kv.Value);
+            foreach (var kv in values)
+            {
+                var p = kind.Parameter(kv.Key) ?? throw new BuildException($"{w}.{kv.Key}", $"effect {kind.Tag} has no '{kv.Key}' (it has: {string.Join(", ", kind.Parameters.Select(x => x.Name))}; \"value\" names its :V)");
+                // Skill and attribute names are text the game looks up: only its own names work.
+                var names = p.Name.IndexOf("skill", StringComparison.OrdinalIgnoreCase) >= 0 || p.Key.EndsWith(":SN") ? logic.Skills
+                    : p.Name.IndexOf("baseAbility", StringComparison.OrdinalIgnoreCase) >= 0 || p.Key.EndsWith(":BAN") ? logic.Attributes : null;
+                if (names != null && kv.Value is string text && !names.Contains(text, StringComparer.Ordinal))
+                    throw new BuildException($"{w}.{kv.Key}", $"'{text}' is not one of the game's names: {string.Join(", ", names)}");
+            }
+            try { return StaticEffects.Make(_game, kind.Tag, values); }
+            catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
+        }
+
+        private List<string> _hitEffects;
+        private List<string> HitEffectNames() => _hitEffects ?? (_hitEffects = ItemCatalog.HitEffects(_game).Keys.ToList());
+
+        /// <summary>A picture (relative to the description's folder) made into the item's icon, or another item's icon.</summary>
+        private string Icon(string text, string id, string w)
+        {
+            if (Pictures.Contains(Path.GetExtension(text).ToLowerInvariant()))
+            {
+                var file = Path.IsPathRooted(text) ? text : Path.Combine(BaseFolder ?? Directory.GetCurrentDirectory(), text);
+                if (!File.Exists(file)) throw new BuildException(w, $"no picture '{file}'");
+                try { return CampaignItems.SaveIcon(_campaign, id, file); }
+                catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(w, $"can't make an icon of '{file}': {ex.Message}"); }
+            }
+            var other = Item(text, w);
+            var icon = ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
+            return icon;
+        }
+
+        private static double Num(Dictionary<string, object> o, string key, string w, double fallback, double min, double max)
+        {
+            if (!o.TryGetValue(key, out var v) || v == null) return fallback;
+            double d;
+            try { d = Convert.ToDouble(v, CultureInfo.InvariantCulture); }
+            catch (Exception) { throw new BuildException($"{w}.{key}", $"'{v}' is not a number"); }
+            if (d < min || d > max) throw new BuildException($"{w}.{key}", $"{d.ToString(CultureInfo.InvariantCulture)} is outside {min.ToString(CultureInfo.InvariantCulture)} to {max.ToString(CultureInfo.InvariantCulture)}");
+            return d;
         }
 
         // ================= Stores =================
@@ -742,7 +913,9 @@ namespace Underrail.Campaign.Core
 
         private ItemInfo Item(string text, string w)
         {
-            var found = _items.Resolve(text);
+            // The campaign's own items also by their id.
+            var own = CampaignItems.LibraryPath(CampaignName, text);
+            var found = (CampaignAssets.IsValidId(text) ? _items.Find(own) : null) ?? _items.Resolve(text);
             if (found != null) return found;
             var byName = _items.All().Where(i => string.Equals(i.Name, text, StringComparison.OrdinalIgnoreCase)).ToList();
             if (byName.Count == 1) return byName[0];

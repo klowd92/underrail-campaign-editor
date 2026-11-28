@@ -45,6 +45,7 @@ Open the tools from the Start menu. Each has help (press F1); the map editor's h
     objects, creatures and NPCs, draw exits between zones, add triggers. Also: Quests and Package.
   - Underrail NPC Studio: make NPCs from the game's characters. Change their name, stats, faction and gear, and
     write their dialogs (conditions, quests, items, experience, trading, travel). Stores: what merchants sell.
+    Items: new weapons, armor and other things, each made like a game item, with your own icon and numbers.
   - Underrail Asset Studio: bring your own pictures (PNG) into the game as objects, floors, walls and animated effects.
     ART-GUIDE.md explains how to make them, including with an image AI.
 

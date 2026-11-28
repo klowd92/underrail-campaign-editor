@@ -16,6 +16,8 @@
                                     ToolTip="New palette item from your own picture (PNG): an object, a floor or a wall"/>
                             <Button x:Name="GameSpriteButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Game sprite" Click="OnNewFromGameSprite"
                                     ToolTip="New palette item from one of the game's sprites, with your own name and rules (e.g. a rock you can walk through)"/>
+                            <Button x:Name="InventoryItemsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE90F;" Content="Inventory" Click="OnInventoryItems"
+                                    ToolTip="Inventory items (not palette items): new weapons, armor and other things the player carries, each made like a game item, with an icon from your picture"/>
                         </StackPanel>
                         <TextBlock Text="NEW" Style="{StaticResource GroupLabel}"/>
                     </StackPanel>

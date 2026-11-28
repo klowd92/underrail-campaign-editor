@@ -157,6 +157,24 @@ Arrow keys | move the picture one pixel on its tile
 F / Shift+F | next / previous frame
 Mouse wheel | zoom the preview
 F1 | this help"),
+
+            ("\uE90F", "Inventory items", @"
+# New weapons, armor and other things to carry
+**Inventory** in the toolbar opens the Items window (also in the NPC studio and the map editor). These are things in the player's inventory, not palette items.
+
+# Make one
+1. Find the game item yours should be like: a baseball bat like the Steel Crowbar (club swings), a flamer like a machine gun, goggles like the Nightvision Goggles.
+2. Press **New item like this** and give it an id (letters, digits, _): its file is data\Rules\Items\Custom\<campaign>\<id>.item, its code <campaign>_<id>.
+3. Change the name, description, level, value and weight; for weapons the damage (one or more types), action points, critical chance and damage, strength, precision, range, bursts, magazine and on-hit effects.
+4. **Icon from a picture…**: a PNG about 32×32 with a transparent background; it is fitted into the game's 33×33 icon.
+5. **Save**. It is in every item list (★): sell it in a store, put it in an NPC's gear or a container, give it from a dialog or trigger.
+> What it is like stays: its kind, how characters swing or fire it, its sounds and its slot.
+
+# Armor and effects
+- Armor (vests, helmets, goggles, boots, belts): **resistances** per damage type (a threshold taken off each hit, then a percent of the rest), the **armor penalty** and the **strength** needed.
+- **When equipped**: what wearing or holding it does, in the game's own words (Night Vision, Perception increased by 2...). **Add effect** offers the 85 kinds the game's items use; change the numbers after adding. Skill and attribute names are the game's (Guns, Perception).
+- **Abilities**: what the player can use while it is equipped: a weapon's special attack (Chainsaw, cleave), a device's use. Creatures' abilities (the robots' Flamethrower) are offered too: try them in the game.
+> Saves keep an item's file path: players need the campaign installed, and renaming the campaign folder breaks its items."),
         };
     }
 }

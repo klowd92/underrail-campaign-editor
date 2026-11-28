@@ -117,6 +117,7 @@ namespace Underrail.Campaign.Npcs
         private void OpenCampaign()
         {
             _openCampaign = CampaignFolder;
+            Items.UseCampaigns(_game, string.IsNullOrWhiteSpace(CampaignFolder) ? new string[0] : new[] { CampaignFolder });
             StatusCampaign.Text = "Campaign: " + Campaign;
             DialogBox.ItemsSource = new[] { "" }.Concat(Dialogs(Path.Combine(CampaignFolder, "data", "Dialogs"))).Concat(_gameDialogs).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             RefreshList(null);
@@ -596,6 +597,14 @@ namespace Underrail.Campaign.Npcs
         }
 
         private void OnPackage(object sender, RoutedEventArgs e) { if (_game != null) UI.PackageWindow.Show(this, _game, CampaignFolder); }
+
+        private void OnItems(object sender, RoutedEventArgs e)
+        {
+            if (_game == null) return;
+            if (string.IsNullOrWhiteSpace(CampaignFolder)) { SetStatus("Choose a campaign folder first (Campaign box)."); return; }
+            // Gear pickers list item labels: refresh them after a save.
+            UI.ItemWindow.Show(this, _game, CampaignFolder, () => GearItemBox.ItemsSource = new Items(_game).Labels());
+        }
 
         private void OnQuests(object sender, RoutedEventArgs e) => UI.QuestWindow.Show(this, CampaignFolder, null);
     }

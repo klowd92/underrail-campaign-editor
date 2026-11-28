@@ -28,7 +28,11 @@ Building a campaign from a description (AGENT-GUIDE.md):
   ctool preview <palette path> <out.png> [--campaign <folder>]                       what one looks like
   ctool characters [filter] [--zones]  game characters to make NPCs from: definitions, prototypes\ (unique NPCs such as
                                  Azif, Six); --zones adds zones\<zone>\<id>, people placed only in a zone (half a minute)
-  ctool items [filter]           items: name, code, path
+  ctool items [filter] [--campaign <folder>]   items: name, code, path (a campaign's own first)
+  ctool item <path|code|name> [--campaign <folder>]   one item's numbers in words (to make a new one ""like"" it)
+  ctool effects [filter] [--all] what equipping an item does: effect kinds, their numbers, the game's uses in its words
+  ctool abilities [filter] [--all]  abilities items grant (weapons' special attacks, uses); --all: creatures' too
+  ctool hit-effects              on-hit effect names (with weapons that have them), damage types, impact speeds
   ctool stores [name]            stores, or one store in words
   ctool zones [filter]           zones (with waypoints when filtered), to connect exits
   ctool dialogs [name|filter]    dialogs, or one dialog as a tree
@@ -101,6 +105,13 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
                     case "palette": AgentCommands.Palette(game, args); return 0;
                     case "characters": AgentCommands.Characters(game, args); return 0;
                     case "items": AgentCommands.ItemList(game, args); return 0;
+                    case "item": return AgentCommands.ItemShow(game, args);
+                    case "hit-effects": AgentCommands.HitEffects(game); return 0;
+                    case "effects": AgentCommands.Effects(game, args); return 0;
+                    case "abilities": AgentCommands.Abilities(game, args); return 0;
+                    case "item-test":
+                        ItemTest.Run(game, args[1]);
+                        return Environment.ExitCode;
                     case "stores": AgentCommands.Stores(game, args); return 0;
                     case "zones": AgentCommands.ZoneList(game, args); return 0;
                     case "dialogs": AgentCommands.Dialogs(game, args); return 0;

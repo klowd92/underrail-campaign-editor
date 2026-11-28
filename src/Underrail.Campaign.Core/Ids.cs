@@ -50,6 +50,33 @@ namespace Underrail.Campaign.Core
             return found;
         }
 
+        /// <summary>Every object reachable from the roots through instance fields (not strings, primitives or enums).</summary>
+        public static IEnumerable<object> Reachable(params object[] roots)
+        {
+            var visited = new HashSet<object>(ReferenceComparer.Instance);
+            var stack = new Stack<object>(roots);
+            while (stack.Count > 0)
+            {
+                var obj = stack.Pop();
+                if (obj == null) continue;
+                var type = obj.GetType();
+                if (type.IsPrimitive || type.IsEnum || obj is string || obj is decimal || obj is DateTime || obj is TimeSpan || obj is Guid
+                    || obj is MemberInfo || obj is Delegate || obj is Assembly || obj is Module || obj is IntPtr || obj is Pointer)
+                    continue;
+                if (!type.IsValueType && !visited.Add(obj)) continue;
+                yield return obj;
+                if (obj is Array array)
+                {
+                    if (!type.GetElementType().IsPrimitive)
+                        foreach (var item in array) stack.Push(item);
+                    continue;
+                }
+                for (var t = type; t != null; t = t.BaseType)
+                    foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                        if (!f.FieldType.IsPointer) stack.Push(f.GetValue(obj));
+            }
+        }
+
         /// <summary>A fresh Guid for each id.</summary>
         public static Dictionary<Guid, Guid> NewIds(IEnumerable<Guid> ids)
         {

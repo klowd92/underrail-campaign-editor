@@ -121,6 +121,7 @@ namespace Underrail.Campaign.Studio
         {
             _assets = string.IsNullOrWhiteSpace(CampaignFolder) ? null : new CampaignAssets(_game, CampaignFolder);
             _sprites.SetCampaigns(_assets == null ? new string[0] : new[] { CampaignFolder });
+            Items.UseCampaigns(_game, _assets == null ? new string[0] : new[] { CampaignFolder });
             GameModelBox.ItemsSource = _sprites.ModelNames.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             StatusCampaign.Text = "Campaign: " + (_assets?.Campaign ?? "none");
             RefreshList(null);
@@ -234,6 +235,12 @@ namespace Underrail.Campaign.Studio
                 SetKind(asset, AssetKind.Object);
             Edit(asset, null);
             Status.Text = $"Imported {path} ({image.Width}×{image.Height}) as {asset.Kind.ToString().ToLowerInvariant()}. Check the kind, frames and anchor, then Save.";
+        }
+
+        private void OnInventoryItems(object sender, RoutedEventArgs e)
+        {
+            if (_assets == null) { Status.Text = "Choose a campaign folder first."; return; }
+            UI.ItemWindow.Show(this, _game, CampaignFolder, null);
         }
 
         private void OnNewFromGameSprite(object sender, RoutedEventArgs e)

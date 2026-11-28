@@ -33,7 +33,7 @@ namespace Underrail.Campaign.Tool
                     if (!requires.Any(r => string.Equals(Path.GetFullPath(r).TrimEnd('\\'), found, StringComparison.OrdinalIgnoreCase))) requires.Add(found);
                 }
             }
-            var builder = new CampaignBuilder(game, args[1], requires, Console.WriteLine);
+            var builder = new CampaignBuilder(game, args[1], requires, Console.WriteLine) { BaseFolder = Path.GetDirectoryName(Path.GetFullPath(args[2])) };
             try
             {
                 var issues = builder.Build(spec);
@@ -102,13 +102,64 @@ namespace Underrail.Campaign.Tool
             Console.WriteLine($"{n} characters");
         }
 
-        /// <summary>ctool items [filter]: the game's items (name, code, file path).</summary>
+        /// <summary>ctool items [filter] [--campaign folder]: the campaign's items (first) and the game's (name, code, file path).</summary>
         public static void ItemList(GameRuntime game, string[] args)
         {
             var filter = Filter(args);
+            if (Option(args, "--campaign") is string campaign) Items.UseCampaigns(game, new[] { campaign });
             var list = new Items(game).All().Where(i => filter == null || Contains(i.Name, filter) || Contains(i.Code, filter) || Contains(i.Path, filter)).ToList();
             foreach (var i in list) Console.WriteLine($"{i.Name,-40} {i.Code,-35} {i.Path}");
             Console.WriteLine($"{list.Count} items");
+        }
+
+        /// <summary>ctool item &lt;path|code|name&gt; [--campaign folder]: one item's numbers in words (what a new item "like" it starts with).</summary>
+        public static int ItemShow(GameRuntime game, string[] args)
+        {
+            if (Option(args, "--campaign") is string campaign) Items.UseCampaigns(game, new[] { campaign });
+            var text = Filter(args);
+            var items = new Items(game);
+            var info = items.Resolve(text) ?? items.All().FirstOrDefault(i => string.Equals(i.Name, text, StringComparison.OrdinalIgnoreCase));
+            if (info == null) { Console.WriteLine($"no item '{text}' (ctool items <filter>)"); return 1; }
+            var item = ItemDefinition.Open(game, Items.DefinitionFile(game, info.Path));
+            Console.WriteLine(info.Path);
+            foreach (var line in item.Describe()) Console.WriteLine("  " + line);
+            return 0;
+        }
+
+        /// <summary>ctool hit-effects: the on-hit effect names the game's weapons use, with weapons that have each.</summary>
+        public static void HitEffects(GameRuntime game)
+        {
+            var all = ItemCatalog.HitEffects(game);
+            foreach (var kv in all) Console.WriteLine($"{kv.Key,-28} {string.Join(", ", kv.Value.Take(4))}{(kv.Value.Count > 4 ? $" (+{kv.Value.Count - 4})" : "")}");
+            Console.WriteLine($"{all.Count} on-hit effects; damage types: {string.Join(", ", ItemDefinition.DamageTypes(game))}; impact speeds: {string.Join(", ", ItemDefinition.ImpactSpeeds(game))}");
+            Console.WriteLine($"weapon special attacks (\"specialAttack\"): {string.Join(", ", ItemDefinition.WeaponAttacks(game))}");
+        }
+
+        /// <summary>ctool effects [filter] [--all]: kinds of static effects (what equipping an item does), their parameters, and the
+        /// game's items' uses in its own words; --all adds kinds no game item uses.</summary>
+        public static void Effects(GameRuntime game, string[] args)
+        {
+            var filter = Filter(args);
+            var kinds = StaticEffects.Kinds(game).Values.Where(k => k.Uses > 0 || args.Contains("--all"))
+                .Where(k => filter == null || Contains(k.Tag, filter) || k.Examples.Any(e => Contains(e, filter)) || k.Parameters.Any(p => Contains(p.Name, filter)))
+                .OrderByDescending(k => k.Uses).ToList();
+            foreach (var k in kinds)
+            {
+                Console.WriteLine($"{k.Tag}  ({k.Uses} uses)  {string.Join(", ", k.Parameters.Select(p => p.ToString()))}");
+                foreach (var e in k.Examples) Console.WriteLine("    " + e);
+            }
+            Console.WriteLine($"{kinds.Count} kinds{(args.Contains("--all") ? "" : " used by the game's items (--all: every kind)")}");
+        }
+
+        /// <summary>ctool abilities [filter] [--all]: abilities items grant (special attacks, uses), with the game's items granting each;
+        /// --all adds the ones no game item grants (creatures' attacks, such as ThreadBotFlamethrowerAttack).</summary>
+        public static void Abilities(GameRuntime game, string[] args)
+        {
+            var filter = Filter(args);
+            var all = ItemAbilities.All(game).Values.Where(a => a.GrantedBy.Count > 0 || args.Contains("--all"))
+                .Where(a => filter == null || Contains(a.Name, filter) || Contains(a.Title ?? "", filter)).OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (var a in all) Console.WriteLine($"{a,-60} {(a.GrantedBy.Count > 0 ? "on " + string.Join(", ", a.GrantedBy.Take(3)) + (a.GrantedBy.Count > 3 ? $" (+{a.GrantedBy.Count - 3})" : "") : "(no game item)")}");
+            Console.WriteLine($"{all.Count} abilities{(args.Contains("--all") ? "" : " game items grant (--all: every one, creatures' too)")}");
         }
 
         /// <summary>ctool stores [name]: the game's stores, or one store in words.</summary>

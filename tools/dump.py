@@ -9,7 +9,7 @@ Back-references (owner, area, zone, event handlers) are skipped so the output st
 """
 import sys, zlib, json
 import os
-sys.path.insert(0, os.environ.get('NRBF_PATH', os.path.dirname(os.path.abspath(__file__)))  # the folder holding nrbf.py (a .NET BinaryFormatter reader))
+sys.path.insert(0, os.environ.get('NRBF_PATH', os.path.dirname(os.path.abspath(__file__))))  # the folder holding nrbf.py (a .NET BinaryFormatter reader))
 import nrbf
 SKIP = {'A:C','E4:A','T:A','W:Z','A6:Z','E4:D1','E4:D2','E4:U','E4:U1','E4:D3','E4:D4','E4:VDC','E4:LC','E4:SC','E4:IFC','E4:IGC'}
 MP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'model.json')

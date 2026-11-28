@@ -281,6 +281,89 @@ Other trigger kinds seen in cc22 (from the code, `a1w`, `bop`):
   Intelligence above 4). Verified in the game. No trigger job gives experience (complete a quest instead).
 - `T13`/`T132` move an existing item between an NPC (`N` entity id) and the player (`I` direction): the NPC must carry it.
 
+### New items (2026-11-28; offline only, not yet seen in the game)
+
+- Loading: every definition goes through the item library's public static `(string path, bool log) → definition` (the class
+  with the real name `GetItemDefinition<T>`; its private cache `(string, bool)` and the factory `(string) → item` call it),
+  which reads `Path.Combine(<data>, Path.Combine("Rules\Items", path + ".item"))` with `LoadFromBinaryFile` (gzipped only).
+  The cache is a private static `Dictionary<string, definition>` keyed by the path. At start-up the game preloads only its
+  own folder; anything else loads on first use. The plugin redirects the loader (`item loader`); the tools put campaign
+  definitions into the cache and make instances as the factory does: `LibraryItemDefinitionProvider<definition type>(path)`,
+  then the instance type the definition base's static `(Type) → Type` names (an attribute on the definition type).
+- Saves and everything else keep only the library path (`LIDP:P`); a missing definition logs "Library item definition not
+  found" and the game uses a blank default item (no crash). So a campaign item needs its campaign installed, and renaming the
+  campaign folder breaks its items (their path is `Custom\<campaign>\<id>`, as character definitions).
+- Base fields (`bk3`): `I:C` code, `I:N` name, `I:D` description, `I:VM` icon, `I:L` level, `I:CV` value (double?), `I:W`
+  weight, `I:MS` stack size, `I:Q` quality, `I:CP` properties, `I:R` repair category (`ItemRepairCategory`), `I:S` stealing
+  category, `I:T` type filter, `I:CR`, `I:UR`, `I:QQ`, `I:MB`, `I:I`, `I:C2`, `I:IVF` (not worked out). Equippable (`EI`): `EI:SE`
+  static effects (`List<d3e>`, legacy `_StaticEffects`: 57 effect classes, e.g. `DE1` night vision sets `Darkvision`).
+- Weapons (`WI`), fields matched to the tooltip's labels (`Item_Weapon_*`): `WI:D` damage (`List<DR>`, struct with the real
+  names `LowerBoundary`, `UpperBoundary`, `DamageType`: Mechanical, Heat, Cold, Electricity, Acid, Energy, Bio), `WI:AP` base
+  action points, `WI:CSC` crit chance, `WI:CDB` crit damage bonus (1.0 shows +100%), `WI:MS` minimal strength, `WI:MR`
+  range, `WI:OR` optimal range, `WI:MRB` extended melee range, `WI:PB` precision, `WI:PP` close-quarters precision, `WI:FP`
+  move-and-shoot precision, `WI:BP` burst precision, `WI:EB` extra burst shots, `WI:M` magazine, `WI:AU` energy per shot,
+  `WI:RAC` reloading cost, `WI:ASA` spread angle (int?), `WI:SB` shield bypass (double?), `WI:A` ammo type (`AmmoType`),
+  `WI:IS` impact speed (`ImpactSpeed`), `WI:OHE` on-hit effects (`List<HER>`: real names `Name`, `Chance`, `Power`,
+  `Visible`; the names are looked up in code: 32 on the game's weapons, `ctool hit-effects`), `WI:WT` weapon type (an
+  obfuscated enum: 0 pistol, 1 SMG, 2 assault rifle, 3 sniper, 4 shotgun, 5 crossbow, 6 melee, 7 grenade launcher, 9 machine
+  gun), `WI:WVM` the animation set characters use (`p`, `sm`, `ra`, `rs`, `ak`, `c` club, `s` sledgehammer, `k` knife,
+  `xpblm` sword, `xpbls` spear, `xphwmg`...; empty for fists), `WI:WST` `WeaponSubtype`, `WI:T` flags (two-handed),
+  `WI:SWM`, `WI:CSA`, `WI:CAA`, `WI:CTBD`, `WI:CSD`, `WI:OHV`, `WI:WUE`, `WI:P`, `WI:ISNDM` (sounds and special attacks; not
+  worked out). The minimal weapon skill is computed from the item's level. A new item copies all of these from a game item.
+- Icons: `I:VM` "sheet.index" → `data\icons\<sheet>.xnb` (through the content manager, so the texture overlay serves a
+  campaign's), picture `index`: 10 per row, 33×33 at `(i % 10 · 34 + 1, i / 10 · 34 + 1)`. A leading `&` means `gui\icons\`.
+  Campaign icons: one sheet per item, `icons\Custom\<campaign>\<id>.xnb` (35×35), icon `Custom\<campaign>\<id>.0`.
+- Static effects (`EI:SE`): 132 tagged classes of the effect base (an abstract class; its own fields `SE2:P` priority, `SE2:C`
+  condition, `SE2:V` conditional visibility), 85 used by the game's items (`ctool effects`). Each has a public constructor
+  without arguments; its numbers are the fields its GetObjectData writes (`Il.KeyedFields`), some with real-named
+  properties (`WeaponSpeedModification`, `SkillName`, `BaseAbilityName`). The base class's sealed `ToString` (a real name)
+  is the tooltip line ("Perception increased by 2", "+ condition"), so the tools describe effects in the game's words.
+  Skill and attribute effects (`MSFE1:SN`, `MBAFE:BAN`) name them as text: the enum names `ctool names` prints. New effects
+  start as a clone of a game item's (its condition cleared) so lists and defaults are the game's.
+- Armor (`AI1`, base of `ASI` suits, `HI` helmets, belts, boots): `AI1:DR` resistances (`DR2`: `T` damage type, `V`
+  threshold, `R` percent 0..1; constructor (DamageType, int, double)), `AI1:E` armor penalty (0.15 shows 15%), `AT1:S`
+  strength to wear, `AT1:M` modifiers (not worked out), `ASI:ASVM` the suit's look on characters (`jkk`), `ASI:BC`/`ASI:BA`
+  block chance and amount.
+- Abilities (capabilities) items grant: `EI:QC`, a list of capability references (`CR`, real property `Value`; `CR:CFTN` the
+  name, looked up lower-case). The registry (a static Dictionary<string, capability> built from every capability class
+  with a one-string name attribute, `[ayj("Chainsaw")]`, through a type-provider service the tools don't run, so they
+  rebuild it the same way) holds 321; game equipment grants 36 (Chainsaw on the Chainsword, cleave, Sweep, Branding,
+  Boom! on the demolitionist belt, the Dreadnought's ShootDreadnoughtRocket on a token). Ammo and consumables carry
+  theirs elsewhere (`rwep`, `uwep` reload/unload, `blueprintconsumation`, `FoodConsumation`).
+- Weapons' firing behaviour: `WI:CSA` names an entry of a code table of special attacks (`shotgun` with `WI:ASA` spread
+  angle 45-60, `machineGun`, `minigun`, `rocketLauncher`, `grenadeLauncher`, `soundGun`, `blackArrow`, `xal-001`, and
+  `incendiaryBlob`: what the incendiary blob traps fire, a projectile leaving burning ground; `iceProjectile`,
+  `sporeProjectile`, `bostonBotCold` for creatures). Called on every attack with the weapon. `WI:CAA` names the
+  attacker's animation for creature weapons (`Attack1`).
+- Vehicles: `data\rules\vehicles\definitions\*.vd` (`VHCD`: a frame item and parts: engine, battery, suspension; name,
+  light), frame items `VFI` (`VFI:V` vehicle type: two values, `VFI:M` model, resistances).
+
+### Phase 3 research: a flamethrower, ammo, a motorcycle (2026-11-28; code reading only, nothing tried in the game)
+
+- **Flame cone.** The ThreadBot's flamethrower is the capability `ThreadBotFlamethrowerAttack` ("Flamethrower"), of the
+  same family as `ShootDreadnoughtRocket`, which the player uses while piloting through a token item's `EI:QC`. So a
+  weapon or worn item naming it in `EI:QC` should give the player the robot's flame cone: data only (`"abilities"`).
+  Unknowns: whether it needs a creature's animation (the player may play none), its damage for a player, AI use.
+  Second data route: a weapon with `WI:CSA` `incendiaryBlob` (shoots the traps' burning blob) or `shotgun` with a spread
+  angle, Heat damage, short range. A test zone should try all three.
+- **Ammo.** `AmmoType` is a real enum (calibers, bolts, energy...): new ammo items of an existing type are data (a copy of
+  `ammo\caliber_86_inc`); a new ammo type (fuel canisters) needs code. A flamer can use an existing type (energy:
+  `WI:AU` energy per shot, like the sound gun).
+- **Motorcycle.** The jet ski is a sea-travel system (87 classes test `Vehicle`; per-type stats in static tables; the Black
+  Sea zones), not reusable on land. The land model is the **Dreadnought** (Heavy Duty): the job `SPS` (the use job of the
+  mountable object `object\vehicles\Dreadnought-Mountable`) stores the player's health and portrait, copies the armor and
+  both weapons of the prototype `creatures\machines\Dreadnought` onto the player, puts token items in utility slots 0 and 5
+  (`Tokens\ShootDreadnoughtRocketToken`, `Tokens\DismountDreadnoughtToken`, abilities through `EI:QC`), sets the body (a
+  fixed enum value), portrait `power_suit`, size 1x1x2.25, sounds, and the status effect `DPSE` "Dreadnought Piloting"
+  (+25 Strength, +20 Constitution, -40% movement speed, -1000 Stealth...: fixed in its constructor). `DDA` dismounts:
+  places the mountable object back, removes the status, restores the portrait. All hard-wired to the Dreadnought, so a
+  motorcycle needs code: a parameterized copy of `SPS`/`DDA`/`DPSE` (body, gear, tokens, status effects, mountable
+  object) in the campaign plugin, plus a bike look for each animation and facing (a body, `.mux`). Fuel: a token ability
+  that uses up an item, or a trigger/variable scheme.
+- **Code in the plugin, not in campaigns.** New behaviour belongs in the one campaign plugin as general, data-driven
+  building blocks (a "mount" job and status, a "flame cone" capability with numbers), registered with the game's
+  serializer (patch the binder's tag lookup) so campaigns stay data. Saves that hold the new types then need the plugin.
+
 ### Doors, containers, guarded areas, patrols, hatches (verified in the game, 2026-11-01)
 
 A lit test room built by `ctool build`, played by the person (the theft and storeroom checks with a real save, faction

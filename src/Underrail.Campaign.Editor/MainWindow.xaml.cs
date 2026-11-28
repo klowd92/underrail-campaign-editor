@@ -196,6 +196,7 @@ namespace Underrail.Campaign.Editor
         private void RefreshCatalog()
         {
             _catalog = ZoneDocument.Catalog(_game, Directory.Exists(CampaignFolder) ? new[] { CampaignFolder } : new string[0]);
+            Items.UseCampaigns(_game, Directory.Exists(CampaignFolder) ? new[] { CampaignFolder } : new string[0]);
             ExitZone.ItemsSource = _catalog.Select(z => z.Name).ToList();
             _zoneItems = _catalog.Select(z => new ZoneItem(z)).ToList();
             OnZoneSearch(null, null);
@@ -245,6 +246,13 @@ namespace Underrail.Campaign.Editor
             if (string.IsNullOrWhiteSpace(CampaignFolder) || !Directory.Exists(CampaignFolder)) { Status.Text = "Choose a campaign folder first (Campaign box)."; return; }
             if (_doc != null && (_doc.ZoneDirty || _doc.LayerDirty)) Status.Text = "The open zone has unsaved changes: the package holds the saved files.";
             UI.PackageWindow.Show(this, _game, CampaignFolder);
+        }
+
+        private void OnItems(object sender, RoutedEventArgs e)
+        {
+            if (_game == null) return;
+            if (string.IsNullOrWhiteSpace(CampaignFolder) || !Directory.Exists(CampaignFolder)) { Status.Text = "Choose a campaign folder first (Campaign box)."; return; }
+            UI.ItemWindow.Show(this, _game, CampaignFolder, () => _itemCatalog = null);
         }
 
         private void OnQuests(object sender, RoutedEventArgs e)

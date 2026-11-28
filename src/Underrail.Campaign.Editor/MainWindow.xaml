@@ -11,6 +11,8 @@
                         ToolTip="How the editor works: a step-by-step tutorial, the tools, the map legend and keyboard shortcuts (F1)"/>
                 <Button DockPanel.Dock="Right" x:Name="PackageButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Package" Click="OnPackage"
                         ToolTip="Package the campaign for players: check it, then one zip with the campaign, the loader and install steps"/>
+                <Button DockPanel.Dock="Right" x:Name="ItemsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE90F;" Content="Items" Click="OnItems"
+                        ToolTip="Items: new weapons, armor and other things for the inventory, each made like a game item (name, icon, numbers)"/>
                 <Button DockPanel.Dock="Right" x:Name="QuestsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7BC;" Content="Quests" Click="OnQuests"
                         ToolTip="The campaign's quests: name, journal text, experience. Triggers and dialogs start, complete and fail them."/>
                 <StackPanel Orientation="Horizontal">

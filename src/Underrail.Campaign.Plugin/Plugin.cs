@@ -12,7 +12,7 @@ namespace Underrail.Campaign.Plugin
 {
     /// <summary>
     /// Loads campaign content (&lt;game&gt;\Campaigns\&lt;name&gt;\data) into Underrail without modifying game files:
-    /// zones, zone layers, dialogs, locale definitions, sprite models and textures. Run the game with BepInEx.NET.Framework.Launcher.exe.
+    /// zones, zone layers, dialogs, locale definitions, characters, stores, items, quests, sprite models and textures. Run the game with BepInEx.NET.Framework.Launcher.exe.
     /// </summary>
     [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.0.3")]
     public sealed class CampaignPlugin : BasePlugin
@@ -68,6 +68,16 @@ namespace Underrail.Campaign.Plugin
             Patch("store loader", () => GameTypes.Single(Game.Types,
                     m => m.IsStatic && m.ReturnType == Game.Tag("S1") && GameTypes.Takes(m, typeof(string)), "store loader"),
                 prefix: nameof(Patches.RedirectStore));
+            // Items: every item definition loads through the item library's public static (string path, bool log) → definition, which
+            // reads Path.Combine(<data>, Path.Combine("Rules\\Items", path + ".item")) (the class with the real name GetItemDefinition;
+            // its cache and factory call it). Saves keep an item's library path, so campaign items load from the campaign each time.
+            Patch("item loader", () =>
+                {
+                    var library = Game.Types.Single(t => t.GetMethod("GetItemDefinition", BindingFlags.Static | BindingFlags.Public) != null);
+                    return GameTypes.Single(new[] { library }, m => m.IsStatic && m.IsPublic && m.ReturnType == Game.Tag("I")
+                        && GameTypes.Takes(m, typeof(string), typeof(bool)), "item loader");
+                },
+                prefix: nameof(Patches.RedirectItem));
             // Sprite models: the model library scans data\Meta\Materialization\Locale once, in its constructor (string folder),
             // into a private Dictionary<string, model>.
             Patch("model library", () =>
@@ -200,6 +210,18 @@ namespace Underrail.Campaign.Plugin
             if (file == null) return;
             CampaignPlugin.Logger.LogInfo($"Loading store {file}");
             __0 = file.Substring(0, file.Length - ".store".Length);
+        }
+
+        /// <summary>A campaign's data\Rules\Items\&lt;path&gt;.item replaces the game's item (or adds a new one, Custom\&lt;campaign&gt;\&lt;id&gt;):
+        /// the loader combines the folder with the path, so an absolute path without ".item" loads the campaign's file. The game's
+        /// cache stays keyed by the library path.</summary>
+        internal static void RedirectItem(ref string __0)
+        {
+            if (string.IsNullOrEmpty(__0) || Path.IsPathRooted(__0) || CampaignPlugin.Overlay.Campaigns.Count == 0) return;
+            var file = CampaignPlugin.Overlay.Find(Path.Combine(@"Rules\Items", __0 + ".item"));
+            if (file == null) return;
+            CampaignPlugin.Logger.LogInfo($"Loading item {file}");
+            __0 = file.Substring(0, file.Length - ".item".Length);
         }
 
         /// <summary>Adds the campaigns' sprite models (data\Meta\Materialization\Locale\**\*.mu) to the model library, keyed as

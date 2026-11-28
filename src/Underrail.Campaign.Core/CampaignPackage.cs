@@ -28,7 +28,7 @@ namespace Underrail.Campaign.Core
     {
         private static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM",
+            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM", [".item"] = "I", [".store"] = "S1",
         };
 
         private readonly GameRuntime _game;
@@ -60,12 +60,21 @@ namespace Underrail.Campaign.Core
             // Every file: readable by the game, no paths from this machine.
             // A drive and at least one folder name ("C:\Users\..."), or a WSL share; only in files that hold names (not textures).
             var machinePath = new Regex(@"[A-Za-z]:\\[A-Za-z0-9 _.()-]{2,}\\|\\\\wsl", RegexOptions.Compiled);
+            var itemRoots = new[] { _game.DataDirectory }.Concat(new[] { _campaign }.Concat(_requires).Select(c => Path.Combine(c, "data"))).ToList();
+            bool ItemExists(string path) => itemRoots.Any(root => File.Exists(Path.Combine(root, ItemDefinition.Folder, path + ".item")));
             foreach (var f in files)
             {
                 if (Kinds.TryGetValue(Path.GetExtension(f), out var tag))
                 {
-                    try { _game.Read(f, tag); }
+                    object read = null;
+                    try { read = _game.Read(f, tag); }
                     catch (Exception ex) { Add(Severity.Error, Rel(f), "the game can't read it: " + Inner(ex).Message); }
+                    // Items it names (store shipments, NPC gear, containers, give-item jobs): the game shows a blank default item
+                    // for a missing one.
+                    if (read != null && tag != "I")
+                        foreach (var path in Items.PathsNamedIn(read).Where(p => !ItemExists(p)).OrderBy(p => p))
+                            Add(Severity.Error, Rel(f), $"names item {path}, which is in neither the game nor {(_requires.Count > 0 ? "these campaigns" : "this campaign")} (data\\{ItemDefinition.Folder}\\{path}.item)");
+                    if (read != null && tag == "I") CheckItem(read, f, Add, Rel);
                 }
                 if (!Kinds.ContainsKey(Path.GetExtension(f)) && !f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
                 var bytes = Unpacked(File.ReadAllBytes(f));
@@ -138,6 +147,18 @@ namespace Underrail.Campaign.Core
                         Add(Severity.Error, Rel(f), $"NPC palette item without its definition ({Characters.DefinitionName(campaignOfItem, id)}.char)");
                 }
             return issues;
+        }
+
+        /// <summary>A campaign item: an icon the game can find, a code no other item has.</summary>
+        private void CheckItem(object definition, string file, Action<Severity, string, string> add, Func<string, string> rel)
+        {
+            var icon = definition.Get("I:VM") as string;
+            if (!string.IsNullOrEmpty(icon) && !CampaignItems.IsComposedIcon(icon) && CampaignItems.IconPicture(_game, new[] { _campaign }.Concat(_requires), icon) == null)
+                add(Severity.Error, rel(file), $"its icon {icon} isn't there (data\\icons\\{icon.Substring(0, Math.Max(0, icon.LastIndexOf('.')))}.xnb, picture {icon.Substring(icon.LastIndexOf('.') + 1)})");
+            var code = definition.Get("I:C") as string;
+            var others = new Items(_game).GameItems().Where(i => string.Equals(i.Code, code, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (others.Count > 0 && !file.Replace('/', '\\').EndsWith(@"\" + others[0].Path + ".item", StringComparison.OrdinalIgnoreCase))
+                add(Severity.Warning, rel(file), $"has the code {code} of the game's {others[0].Name} ({others[0].Path}): \"has item\" and \"take item\" can't tell them apart");
         }
 
         /// <summary>Writes the zip: Campaigns\&lt;name&gt;\..., the plugin dll, INSTALL.txt, Install.cmd and install\ (scripts,

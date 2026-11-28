@@ -100,6 +100,50 @@ namespace Underrail.Campaign.Core
             throw new MissingMemberException($"{type.Name}: no field is serialized under '{key}'");
         }
 
+        /// <summary>Every (key, field) <paramref name="type"/>'s own GetObjectData writes (a string literal followed within a few
+        /// instructions by a field load), in order; empty when it declares none.</summary>
+        public static List<(string Key, FieldInfo Field)> KeyedFields(Type type)
+        {
+            var result = new List<(string, FieldInfo)>();
+            var method = type.GetMethod("GetObjectData", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            if (method == null) return result;
+            var module = method.Module;
+            var typeArgs = type.IsGenericType ? type.GetGenericArguments() : null;
+            var code = Read(method);
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (code[i].OpCode != OpCodes.Ldstr) continue;
+                var key = module.ResolveString(code[i].Token);
+                for (int j = i + 1; j < code.Count && j <= i + 6; j++)
+                {
+                    if (code[j].OpCode == OpCodes.Ldstr) break;
+                    if (code[j].OpCode == OpCodes.Ldfld) { result.Add((key, module.ResolveField(code[j].Token, typeArgs, null))); break; }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The public property (declared on <paramref name="type"/> or a base) whose getter returns <paramref name="field"/>
+        /// directly: a real name that survived obfuscation (WeaponSpeedModification), or null.</summary>
+        public static PropertyInfo PropertyReading(Type type, FieldInfo field)
+        {
+            for (var t = type; t != null && t != typeof(object); t = t.BaseType)
+                foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                {
+                    var get = p.GetGetMethod();
+                    if (get == null) continue;
+                    var code = Read(get);
+                    if (code.Count <= 4 && code.Any(c => c.OpCode == OpCodes.Ldfld && SafeField(get.Module, c.Token) == field)) return p;
+                }
+            return null;
+        }
+
+        private static FieldInfo SafeField(Module module, int token)
+        {
+            try { return module.ResolveField(token); }
+            catch (ArgumentException) { return null; }
+        }
+
         /// <summary>Like <see cref="FieldForKey"/>, but searches <paramref name="type"/> and its base types.</summary>
         public static FieldInfo FieldForKeyInHierarchy(Type type, string key)
         {

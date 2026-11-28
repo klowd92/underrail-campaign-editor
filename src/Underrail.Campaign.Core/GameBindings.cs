@@ -139,6 +139,44 @@ namespace Underrail.Campaign.Core
                 if (items.All().Count < 1000) throw new InvalidOperationException("few items in data\\Rules\\Items");
                 new TriggerLogic(game).GiveItem(@"currency\sgscredits", 2);
             });
+            Try("new items: item fields, weapon numbers, damage and on-hit types, the item loader (the plugin's patch), the definition cache, making a campaign item", "ItemDefinition, CampaignItems, Items.Make, Plugin.cs item loader", () =>
+            {
+                const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                var library = game.Assembly.GetTypes().Single(t => t.GetMethod("GetItemDefinition", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public) != null);
+                library.GetMethods(all).Single(m => m.IsPublic && m.ReturnType == game.TypeForTag("I") && m.GetParameters().Select(x => x.ParameterType).SequenceEqual(new[] { typeof(string), typeof(bool) }));
+                var folder = Path.Combine(Path.GetTempPath(), "underrail-bindings-items", "Bindings");
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                try
+                {
+                    var item = CampaignItems.Make(game, folder, "bat", @"weapons\steelcrowbar", "Bindings Bat");
+                    item.Damage = new List<ItemDamage> { new ItemDamage { Min = 10, Max = 20, Type = "Mechanical" } };
+                    item.OnHit = new List<ItemHitEffect> { new ItemHitEffect { Name = "daze", Chance = 0.1 } };
+                    item.ActionPoints = 20; item.CritChance = 0.1; item.Range = 1; item.Weight = 2; item.Value = 50; item.Level = 3;
+                    item.ImpactSpeed = ItemDefinition.ImpactSpeeds(game)[0];
+                    item.Describe();
+                    CampaignItems.Save(game, folder, "bat", item);
+                    var back = ItemDefinition.Open(game, CampaignItems.File(folder, "bat"));
+                    if (back.Damage.Single().Max != 20 || back.OnHit.Single().Name != "daze" || back.ActionPoints != 20) throw new InvalidOperationException("item numbers don't read back");
+                    var made = new Items(game).Make(CampaignItems.LibraryPath("Bindings", "bat"), 1);
+                    if ((string)made.Prop("Definition").Get("I:N") != "Bindings Bat") throw new InvalidOperationException("a campaign item made by the tools doesn't find its definition");
+                }
+                finally
+                {
+                    CampaignItems.Delete(game, folder, "bat");
+                    Directory.Delete(Path.GetDirectoryName(folder), true);
+                }
+            });
+            Try("item effects, armor, abilities, weapon attacks: effect kinds and their words (ToString), resistances, the ability registry, the weapon attack table", "StaticEffects, ItemAbilities, ItemDefinition.WeaponAttacks / Resistances", () =>
+            {
+                var kinds = StaticEffects.Kinds(game);
+                if (kinds.Values.Count(k => k.Uses > 0) < 60) throw new InvalidOperationException("few effect kinds on the game's items");
+                var words = StaticEffects.Words(StaticEffects.Make(game, "MBAFE", new Dictionary<string, object> { ["baseAbilityName"] = "Perception", ["value"] = 2 }));
+                if (words != "Perception increased by 2") throw new InvalidOperationException($"an attribute effect reads '{words}'");
+                var vest = ItemDefinition.FromGame(game, @"armor\jkktacticalvest");
+                if (vest.Resistances.Count == 0 || vest.Effects.Count == 0) throw new InvalidOperationException("the JKK vest's resistances or effects don't read");
+                if (!ItemAbilities.All(game).TryGetValue("Chainsaw", out var chainsaw) || chainsaw.GrantedBy.Count == 0) throw new InvalidOperationException("the ability registry has no Chainsaw on a game item");
+                if (!ItemDefinition.WeaponAttacks(game).Contains("incendiaryBlob")) throw new InvalidOperationException("no incendiaryBlob weapon attack");
+            });
             Try("stores and merchants: store file, shipments, the store loader (the plugin's patch), merchant aspect", "StoreDocument, Merchants, Plugin.cs store loader", () =>
             {
                 var store = StoreDocument.Open(game, Path.Combine(StoreDocument.GameFolder(game), "cc_heidi.store"));

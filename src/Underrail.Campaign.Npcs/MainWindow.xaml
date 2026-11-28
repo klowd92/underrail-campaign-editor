@@ -32,6 +32,8 @@
                                     ToolTip="The dialog editor: write conversations, with conditions and actions"/>
                             <Button x:Name="StoresButton" Style="{StaticResource ToolbarButton}" Tag="&#xE719;" Content="Stores" Click="OnStores"
                                     ToolTip="Stores: what merchants sell (shipments of items, restocking). An NPC sells from one when its Merchant field names it."/>
+                            <Button x:Name="ItemsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE90F;" Content="Items" Click="OnItems"
+                                    ToolTip="Items: new weapons, armor and other things for the inventory, each made like a game item (name, icon, numbers)"/>
                             <Button x:Name="PackageButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7B8;" Content="Package" Click="OnPackage"
                                     ToolTip="Package the campaign for players: check it, then one zip with the campaign, the loader and install steps"/>
                             <Button x:Name="QuestsButton" Style="{StaticResource ToolbarButton}" Tag="&#xE7BC;" Content="Quests" Click="OnQuests"

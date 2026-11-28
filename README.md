@@ -210,6 +210,17 @@ Start menu: **Underrail NPC Studio**. F1 has a tutorial.
   restock time in game minutes. Saved as `data\Rules\stores\<name>.store` (gzipped, as the game reads stores); the plugin
   loads campaign stores in place of the game's. The NPC's **Merchant** field names its store; the map editor places it with
   the game's merchant aspect; a dialog answer with **start trading** opens the trade window. `ctool store-test <dir>`.
+- **Items** (toolbar, also in the map editor and the asset studio as **Inventory**): new inventory items, each made like a
+  game item (a bat like the Steel Crowbar keeps its club swings, sounds and slot): name, description, icon from a PNG (fitted
+  into the game's 33×33), level, value, weight, stack; weapons' damage (types), action points, critical chance and damage,
+  strength, precision, range, bursts, magazine, energy and on-hit effects; armor's resistances, penalty and strength; and
+  what equipping it does, from the 85 kinds of effect the game's items use (night vision, attributes, skills, movement,
+  action points, immunities...), each shown in the game's own tooltip words (`ctool effects`); and abilities it grants, from
+  the game's 321 (weapons' special attacks; creatures' such as the robots' flamethrower, untried for players: `ctool
+  abilities`). Saved as
+  `data\Rules\Items\Custom\<campaign>\<id>.item` (gzipped) and `data\icons\Custom\<campaign>\<id>.xnb`; the plugin's item
+  loader reads them, and every item list shows them first (★). Saves keep an item's path: players need the campaign.
+  `ctool item-test <dir>` (offline; not yet seen in the game).
 - **Package** (toolbar, also in the map editor): the same checks and zip as `ctool pack` (below).
 - Not yet: feats, a dialog test player.
 - **Quests** (toolbar, also in the dialog editor and the map editor): the campaign's quests, each a name, a journal heading,
@@ -243,7 +254,9 @@ the campaign, warns about missing required campaigns, makes the **Launch UnderRa
 - the zone check on every campaign zone; placed NPCs' dialogs exist; NPC palette items have their definitions;
 - dialogs: quests they start / complete / fail exist, zones they take the player to exist; old compressed dialogs go in
   uncompressed;
-- quests are valid; copies of the game's zones are listed (the package ships modified game content).
+- quests are valid; copies of the game's zones are listed (the package ships modified game content);
+- items that stores, NPCs, containers and give jobs name exist (in the game or the campaigns); campaign items' icons exist
+  and their codes aren't a game item's.
 `--requires` names campaigns this one is built on (players install those too; INSTALL.txt says so): e.g. a campaign whose
 copy of my_zone relies on Sample's locale. Sample itself packs with 0 errors (3.7 MB). `ctool pack-test` seeds each mistake.
 

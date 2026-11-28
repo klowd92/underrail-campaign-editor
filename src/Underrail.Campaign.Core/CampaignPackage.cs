@@ -28,7 +28,7 @@ namespace Underrail.Campaign.Core
     {
         private static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM", [".item"] = "I", [".store"] = "S1",
+            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM", [".item"] = "I", [".store"] = "S1", [".iconset"] = "ISD",
         };
 
         private readonly GameRuntime _game;
@@ -136,6 +136,8 @@ namespace Underrail.Campaign.Core
                 }
             }
 
+            CheckIcons(Add);
+
             // NPC palette items name their definitions.
             var blueprints = Path.Combine(data, @"Meta\Playfield\Blueprints\Locale\Custom");
             if (Directory.Exists(blueprints))
@@ -147,6 +149,18 @@ namespace Underrail.Campaign.Core
                         Add(Severity.Error, Rel(f), $"NPC palette item without its definition ({Characters.DefinitionName(campaignOfItem, id)}.char)");
                 }
             return issues;
+        }
+
+        /// <summary>The campaign's named icons: each picture there.</summary>
+        private void CheckIcons(Action<Severity, string, string> add)
+        {
+            try
+            {
+                foreach (var kv in CampaignIcons.Read(_game, _campaign))
+                    if (CampaignItems.IconPicture(_game, new[] { _campaign }.Concat(_requires), kv.Key) == null)
+                        add(Severity.Error, CampaignIcons.RelativeFile, $"icon {kv.Key}: its picture isn't there");
+            }
+            catch (Exception ex) { add(Severity.Error, CampaignIcons.RelativeFile, "can't be read: " + Inner(ex).Message); }
         }
 
         /// <summary>A campaign item: an icon the game can find, a code no other item has.</summary>

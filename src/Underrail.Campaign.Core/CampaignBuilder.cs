@@ -67,9 +67,22 @@ namespace Underrail.Campaign.Core
         public List<PackageIssue> Build(Dictionary<string, object> spec)
         {
             Directory.CreateDirectory(Path.Combine(_campaign, "data"));
-            Known(spec, "(top)", "campaign", "requires", "items", "quests", "stores", "npcs", "dialogs", "zones", "notes");
+            Known(spec, "(top)", "campaign", "requires", "icons", "items", "quests", "stores", "npcs", "dialogs", "zones", "notes");
             // The campaign's own items, then those of the campaigns it is built on, come before the game's everywhere.
             Core.Items.UseCampaigns(_game, new[] { _campaign }.Concat(_requires));
+            // Named icons first (items, buffs and abilities may name them).
+            foreach (var (ic, k) in List(spec, "icons", "(top)").Select((ic, k) => (ic, k)))
+            {
+                var iw = $"icons[{k}]";
+                Known(ic, iw, "name", "picture", "notes");
+                var name = Str(ic, "name", iw);
+                var picture = Str(ic, "picture", iw);
+                var file = Path.IsPathRooted(picture) ? picture : Path.Combine(BaseFolder ?? Directory.GetCurrentDirectory(), picture);
+                if (!File.Exists(file)) throw new BuildException(iw + ".picture", $"no picture '{file}'");
+                try { CampaignIcons.Add(_game, _campaign, name, file); }
+                catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(iw, ex.Message); }
+                _log($"icon {name}");
+            }
             var items = List(spec, "items", "(top)");
             for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
             var quests = List(spec, "quests", "(top)");
@@ -353,7 +366,7 @@ namespace Underrail.Campaign.Core
                 try { return CampaignItems.SaveIcon(_campaign, id, file); }
                 catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(w, $"can't make an icon of '{file}': {ex.Message}"); }
             }
-            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;   // the game's named icons: Helmet.Goggles.M:Nightvision
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text) || CampaignIcons.Read(_game, _campaign).ContainsKey(text)) return text;   // named icons: the game's (Helmet.Goggles.M:Nightvision), the campaign's
             var other = Item(text, w);
             var icon = ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
             return icon;
@@ -362,7 +375,7 @@ namespace Underrail.Campaign.Core
         /// <summary>A status effect's icon: one of the game's named icons ("Status.DreadnoughtPiloting", "Sprint"), or an item's icon.</summary>
         private string StatusIcon(string text, string w)
         {
-            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text) || CampaignIcons.Read(_game, _campaign).ContainsKey(text)) return text;
             if (Pictures.Contains(Path.GetExtension(text).ToLowerInvariant()))
                 throw new BuildException(w, "a buff's icon is one of the game's named icons (Status.DreadnoughtPiloting, Sprint) or an item's (its name or path); pictures are for items' own icons");
             var other = Item(text, w);

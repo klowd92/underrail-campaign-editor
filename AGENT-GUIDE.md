@@ -309,7 +309,15 @@ riding, uses up one `fuel` item per `minutesPerFuel` and gets off when the fuel 
 None of it has been tried in the game yet: say so.
 
 Abilities: `ctool abilities` lists those the game's equipment grants (Chainsaw, cleave, Sweep, Boom!...); `--all` adds the
-creatures' (ThreadBotFlamethrowerAttack: a flame cone). Those no game item grants are untried for the player: say so.
+creatures' (ThreadBotFlamethrowerAttack: a flame cone). A creature ability on a campaign **weapon** acts as a weapon attack
+(the campaign plugin): usable only while that weapon is in the active hand, with the weapon's AP cost and range, and for the
+flamethrower its damage (the first damage range). It is listed under "Gear", as the game's own item abilities. A flamethrower:
+`{ "id": "flamer", "like": "weapons\\xphw\\m60", "name": "Flamer", "damage": [ { "min": 25, "max": 40, "type": "Heat" } ],
+"actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ] }` plus its icon (below).
+
+Named icons (top level, before items): `"icons": [ { "name": "ThreadBotFlamethrowerAttack", "picture": "flame.png" } ]`. An
+ability's icon is the named icon of its technical name (the robots' flamethrower has none in the game); status icons and items'
+`icon` may name them too.
 Effects: `ctool effects <word>` finds a kind by what it does (`ctool effects perception`, `night`, `movement`) and prints
 its numbers' names and the game's uses: `MBAFE` attribute (+/-), `MSFE1` skill, `DE1` night vision, `MMSE` movement speed
 (a fraction), `MMPE` movement points, `MAPE` action points, `MHF` health, `MDTM` damage taken by type, `I01` immunity,

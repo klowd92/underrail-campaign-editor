@@ -113,6 +113,63 @@ namespace Underrail.Campaign.Core
             BagRemove = One(bag.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.ReturnType == typeof(bool) && m.GetParameters().Length == 1
                 && m.GetParameters()[0].ParameterType == Item && Il.LoadsString(m, "item")), "the bag's remove bool (item)");
 
+            // Weapon-bound abilities. Capabilities (the real-named property Value of a capability reference CR); the game's weapon
+            // attacks share a base (the base of the AimedShot capability) whose usable-check (public bool (context)), AP and range
+            // (protected int / float (context)) override the capability base's. Creature abilities (the robots' Flamethrower) don't.
+            Capability = tag("CR").GetProperty("Value").PropertyType;
+            var capabilityTypes = types.Where(t => !t.IsAbstract && Capability.IsAssignableFrom(t)).ToList();
+            string NameOf(Type t) => t.GetCustomAttributesData().Where(a => a.AttributeType.Assembly == game && a.ConstructorArguments.Count == 1 && a.ConstructorArguments[0].Value is string)
+                .Select(a => (string)a.ConstructorArguments[0].Value).FirstOrDefault(n => { try { return tag(n) != t; } catch (Exception) { return true; } });
+            CapabilityNames = capabilityTypes.Select(t => (t, n: NameOf(t))).Where(x => x.n != null).GroupBy(x => x.n, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().t, StringComparer.OrdinalIgnoreCase);
+            WeaponAttack = (CapabilityNames.TryGetValue("AimedShot", out var aimed) ? aimed : throw new MissingMemberException("the AimedShot capability")).BaseType;
+            var usable = One(WeaponAttack.GetMethods(Inst | BindingFlags.DeclaredOnly).Where(m => m.IsPublic && m.ReturnType == typeof(bool) && m.GetParameters().Length == 1),
+                "the weapon attacks' usable-check bool (context)");
+            Context = usable.GetParameters()[0].ParameterType;
+            Usable = usable.GetBaseDefinition();
+            ApCost = One(WeaponAttack.GetMethods(Inst | BindingFlags.DeclaredOnly).Where(m => !m.IsPublic && m.ReturnType == typeof(int) && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { Context })),
+                "the weapon attacks' AP cost int (context)").GetBaseDefinition();
+            Range = One(WeaponAttack.GetMethods(Inst | BindingFlags.DeclaredOnly).Where(m => !m.IsPublic && m.ReturnType == typeof(float) && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { Context })),
+                "the weapon attacks' range float (context)").GetBaseDefinition();
+            ContextCharacter = One((Context.IsInterface ? Context.GetMethods() : Context.GetMethods(Inst)).Where(m => m.GetParameters().Length == 0 && m.ReturnType == Character),
+                "the context's character () → character");
+            TechnicalName = Capability.GetProperty("TechnicalName") ?? throw new MissingMemberException("the capability's TechnicalName");
+
+            // The active weapon: the character's Offense (real) holds the active hand (a WeaponKey field) and a short method
+            // returning the weapon in it (the other one returns the other hand's).
+            var offense = character.GetProperty("Offense").PropertyType;
+            var weaponKey = types.Single(t => t.IsEnum && t.Name == "WeaponKey");
+            var byKey = One(offense.GetMethods(Inst).Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { weaponKey }) && Item.IsAssignableFrom(m.ReturnType)),
+                "the offense's weapon (WeaponKey) → weapon");
+            var handField = One(offense.GetFields(Inst).Where(f => f.FieldType == weaponKey), "the offense's active hand field");
+            ActiveWeapon = offense.GetMethods(Inst).Where(m => m.GetParameters().Length == 0 && m.ReturnType == byKey.ReturnType
+                    && Il.Read(m).Any(i => i.OpCode == OpCodes.Ldfld && SafeField(m.Module, i.Token) == handField))
+                .OrderBy(m => Il.Read(m).Count).FirstOrDefault() ?? throw new MissingMemberException("the offense's active weapon () → weapon");
+            Offense = character.GetProperty("Offense");
+            WeaponByHand = byKey;
+            Hands = Enum.GetValues(weaponKey).Cast<object>().ToList();
+            AbilitiesOf = Il.FieldForKeyInHierarchy(tag("EI"), "EI:QC");
+            WeaponAp = Il.FieldForKeyInHierarchy(tag("WI"), "WI:AP");
+            WeaponRange = Il.FieldForKeyInHierarchy(tag("WI"), "WI:MR");
+            WeaponDamage = Il.FieldForKeyInHierarchy(tag("WI"), "WI:D");
+
+            // The flame's hit carrier (TB0b): built from the attacker's creature aspect, it keeps the damage under LPS0b:B.
+            FlameHit = tag("TB0b");
+            FlameHitConstructor = One(FlameHit.GetConstructors(Inst).Where(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType == Creature),
+                "the flame hit's constructor (creature aspect)");
+            FlameDamage = Il.FieldForKeyInHierarchy(FlameHit, "LPS0b:B");
+
+            // The icon set: a static Dictionary<string, entry (ID)> filled by a public static void () that loads Icons\Icons.iconSet.
+            var iconEntry = tag("ID");
+            IconTable = One(types.SelectMany(t => t.IsGenericTypeDefinition ? new FieldInfo[0] : t.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                .Where(f => f.FieldType == typeof(Dictionary<,>).MakeGenericType(typeof(string), iconEntry)), "the icon set's table");
+            var table = IconTable;
+            IconSetLoad = One(table.DeclaringType.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(m => m.ReturnType == typeof(void) && m.GetParameters().Length == 0
+                && Il.Read(m).Any(i => i.OpCode == OpCodes.Stsfld && SafeField(m.Module, i.Token) == table)), "the icon set's loader void ()");
+            IconSet = tag("ISD");
+            IconSetEntries = Il.FieldForKeyInHierarchy(IconSet, "ISD:I");
+            IconName = Il.FieldForKeyInHierarchy(iconEntry, "ID:N");
+
             // The game's serializer clones effects (Clone<T>, a real name).
             Clone = types.Single(t => t.GetMethod("DeserializeFromBinaryFileCompressed") != null).GetMethod("Clone");
         }
@@ -139,6 +196,70 @@ namespace Underrail.Campaign.Core
         public MethodInfo BagItems { get; }
         public MethodInfo BagRemove { get; }
         public MethodInfo Clone { get; }
+        public FieldInfo IconTable { get; }
+        public MethodInfo IconSetLoad { get; }
+        public Type IconSet { get; }
+        public FieldInfo IconSetEntries { get; }
+        public FieldInfo IconName { get; }
+        public Type Capability { get; }
+        /// <summary>Capability name (the name attribute) → its type.</summary>
+        public Dictionary<string, Type> CapabilityNames { get; }
+        public Type WeaponAttack { get; }
+        public Type Context { get; }
+        public MethodInfo Usable { get; }
+        public MethodInfo ApCost { get; }
+        public MethodInfo Range { get; }
+        public MethodInfo ContextCharacter { get; }
+        public PropertyInfo TechnicalName { get; }
+        public PropertyInfo Offense { get; }
+        public MethodInfo ActiveWeapon { get; }
+        public MethodInfo WeaponByHand { get; }
+        public List<object> Hands { get; }
+
+        /// <summary>The weapons in both hands (nulls left out).</summary>
+        public List<object> WeaponsOf(object character)
+        {
+            var offense = character == null ? null : Offense.GetValue(character, null);
+            if (offense == null) return new List<object>();
+            return Hands.Select(h => { try { return WeaponByHand.Invoke(offense, new[] { h }); } catch (TargetInvocationException) { return null; } }).Where(w => w != null).ToList();
+        }
+        public FieldInfo AbilitiesOf { get; }
+        public FieldInfo WeaponAp { get; }
+        public FieldInfo WeaponRange { get; }
+        public FieldInfo WeaponDamage { get; }
+        public Type FlameHit { get; }
+        public ConstructorInfo FlameHitConstructor { get; }
+        public FieldInfo FlameDamage { get; }
+
+        /// <summary>The override of a capability base method a type declares (its AP cost or range), or null.</summary>
+        public MethodInfo OverrideOf(Type type, MethodInfo baseMethod)
+            => type.GetMethods(Inst | BindingFlags.DeclaredOnly).FirstOrDefault(m => m.GetBaseDefinition() == baseMethod && m.DeclaringType == type);
+
+        /// <summary>The weapon in the character's active hand, or null.</summary>
+        public object ActiveWeaponOf(object character)
+        {
+            var offense = character == null ? null : Offense.GetValue(character, null);
+            return offense == null ? null : ActiveWeapon.Invoke(offense, null);
+        }
+
+        /// <summary>Whether an item (instance) grants the ability with this technical name (its definition's EI:QC).</summary>
+        public bool Grants(object item, string ability)
+        {
+            var definition = item?.GetType().GetProperty("Definition")?.GetValue(item, null);
+            if (definition == null || !Equippable(definition)) return false;
+            return ((IEnumerable)AbilitiesOf.GetValue(definition) ?? new object[0]).Cast<object>()
+                .Any(r => string.Equals(r.GetType().GetProperty("CapabilityFullTypeName")?.GetValue(r, null) as string, ability, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private bool Equippable(object definition) => AbilitiesOf.DeclaringType.IsInstanceOfType(definition);
+
+        /// <summary>The weapon numbers of an item instance's definition: AP, range, first damage range (the game's struct).</summary>
+        public (int Ap, float Range, object Damage) WeaponNumbers(object weapon)
+        {
+            var definition = weapon.GetType().GetProperty("Definition").GetValue(weapon, null);
+            var damage = (WeaponDamage.GetValue(definition) as IEnumerable)?.Cast<object>().FirstOrDefault();
+            return (Convert.ToInt32(WeaponAp.GetValue(definition)), Convert.ToSingle(WeaponRange.GetValue(definition)), damage);
+        }
 
         /// <summary>The effect type a buff's static effects are (the constructor's effect array's element type).</summary>
         public Type EffectType => BuffConstructor.GetParameters()[3].ParameterType.GetElementType();

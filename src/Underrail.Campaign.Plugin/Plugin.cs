@@ -87,6 +87,9 @@ namespace Underrail.Campaign.Plugin
                 CampaignScriptHost.Install(links);
                 Patch("named scripts", () => links.ScriptLookup, prefix: nameof(Patches.EnsureScripts));
                 Patch("status effect actions", () => links.StatusActions, prefix: nameof(Patches.RunStatusAction));
+                WeaponAbilities.Install(links, HarmonyInstance, Overlay, Game.Tag);
+                Patches.Links = links;
+                Patch("icon set", () => links.IconSetLoad, postfix: nameof(Patches.AddCampaignIcons));
             }
             catch (Exception ex)
             {
@@ -203,6 +206,27 @@ namespace Underrail.Campaign.Plugin
         }
 
         internal static void EnsureScripts(MethodBase __originalMethod) => CampaignScriptHost.EnsureScripts(__originalMethod);
+
+        internal static Underrail.Campaign.Core.ScriptLinks Links;
+
+        /// <summary>After the game loads its icon set: every campaign's data\icons\campaign.iconset entries added (named icons for
+        /// abilities, status effects, items), keyed lower-case as the game keys its own.</summary>
+        internal static void AddCampaignIcons()
+        {
+            try
+            {
+                var table = (IDictionary)Links.IconTable.GetValue(null);
+                int count = 0;
+                foreach (var file in CampaignPlugin.Overlay.Campaigns.Select(c => Path.Combine(c, @"data\icons\campaign.iconset")).Where(File.Exists))
+                    foreach (var entry in ((IEnumerable)Links.IconSetEntries.GetValue(CampaignPlugin.Game.Read(file, Links.IconSet)) ?? new object[0]).Cast<object>())
+                        if (Links.IconName.GetValue(entry) is string name) { table[name.ToLowerInvariant()] = entry; count++; }
+                if (count > 0) CampaignPlugin.Logger.LogInfo($"Added {count} campaign icons");
+            }
+            catch (Exception ex)
+            {
+                CampaignPlugin.Logger.LogError($"Could not add campaign icons: {ex.GetBaseException()}");
+            }
+        }
 
         /// <summary>A status effect's action named Campaign.* (a campaign buff's expiry or removal) runs the campaign script; the
         /// game's own action types are looked up as before.</summary>

@@ -197,6 +197,17 @@ namespace Underrail.Campaign.Core
                 if (string.IsNullOrEmpty(links.LookOf(creature))) throw new InvalidOperationException("a creature's look doesn't read");
                 links.CustomPropertiesOf(character);
                 if (links.UseUp(character, "no.such.item")) throw new InvalidOperationException("used up an item that isn't there");
+                // Weapon-bound abilities: the robots' flamethrower overrides the AP cost and range the weapon attacks take from the
+                // weapon; a weapon instance's numbers; the Chainsword grants Chainsaw; the active hand (Ezra's, maybe empty).
+                var flame = links.CapabilityNames["ThreadBotFlamethrowerAttack"];
+                if (links.WeaponAttack.IsAssignableFrom(flame) || links.OverrideOf(flame, links.ApCost) == null || links.OverrideOf(flame, links.Range) == null)
+                    throw new InvalidOperationException("the robots' flamethrower isn't a creature ability with its own AP cost and range");
+                var items = new Items(game);
+                var m60 = items.Make(@"weapons\xphw\m60", 1);
+                var (ap, range, damage) = links.WeaponNumbers(m60);
+                if (ap <= 0 || range <= 0 || damage == null || damage.GetType() != links.FlameDamage.FieldType) throw new InvalidOperationException($"the M60's numbers: AP {ap}, range {range}, damage {damage}");
+                if (!links.Grants(items.Make(@"weapons\xpbl\chainsword", 1), "Chainsaw")) throw new InvalidOperationException("the Chainsword doesn't grant Chainsaw");
+                links.ActiveWeaponOf(character);
             });
             Try("stores and merchants: store file, shipments, the store loader (the plugin's patch), merchant aspect", "StoreDocument, Merchants, Plugin.cs store loader", () =>
             {

@@ -156,6 +156,11 @@ namespace Underrail.Campaign.Tool
             flamer2.SpecialAttack = "incendiaryBlob"; flamer2.SpreadAngle = 50;
             CampaignItems.Save(game, campaign, "flamer2", flamer2);
             var flamerBack = ItemDefinition.Open(game, CampaignItems.File(campaign, "flamer2"));
+            // A named icon for the ability (the plugin adds the campaign's icon set to the game's).
+            CampaignIcons.Add(game, campaign, "ThreadBotFlamethrowerAttack", picture);
+            var abilityIcon = CampaignItems.IconPicture(game, new[] { campaign }, "ThreadBotFlamethrowerAttack");
+            Check(abilityIcon != null && abilityIcon.Pixels.Count(p => p >> 24 != 0) > 100 && CampaignIcons.Read(game, campaign).ContainsKey("ThreadBotFlamethrowerAttack"),
+                "a named icon for the flamethrower ability, in the campaign's icon set and read back as a picture");
             Check(flamerBack.Abilities.Contains("ThreadBotFlamethrowerAttack") && flamerBack.Describe().Any(l => l.Contains("Flamethrower"))
                 && flamerBack.SpecialAttack == "incendiaryBlob" && flamerBack.SpreadAngle == 50,
                 $"a weapon granting the robots' flamethrower, firing the traps' incendiary blob, spread 50 degrees, saved and read back (attacks: {string.Join(", ", ItemDefinition.WeaponAttacks(game))})");

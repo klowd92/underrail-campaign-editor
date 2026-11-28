@@ -394,12 +394,12 @@ Other trigger kinds seen in cc22 (from the code, `a1w`, `bop`):
   `ThreadBotFlamethrowerAttack` (`cd3`) running `cov`: a stream of `pyroStream` particles from the attacker at 0.9 of its
   height (es2) to the target point; every fourth particle hits tiles within 1.5 for the ability's damage, burning with
   chance 0.2 (`dw7.f`), damage type Heat, "PsionicSource" Metathermics.
-- **A proper flamethrower, as plugin building blocks (proposed):** (1) weapon-bound creature abilities: when an ability is
+- **A proper flamethrower, as plugin building blocks (built 2026-11-29, offline; `WeaponAbilities.cs`, campaign icon sets):** (1) weapon-bound creature abilities: when an ability is
   granted by a weapon (EI:QC of an item in a weapon slot), the plugin's patch of the shared usable-check refuses it unless
   that weapon is the active one (red, as Attack Ground); (2) the weapon's numbers: patches of the flamethrower's damage,
   range and AP overrides (found through the weapon-attack base's overrides of the same base methods) return the active
   weapon's damage (WI:D), range (WI:MR) and AP (WI:AP), burning chance from its on-hit; (3) campaign named icons: the plugin
-  merges a campaign's `data\Icons\campaign.iconset` (the game's own format) into the icon set, so an ability's technical
+  merges a campaign's `data\icons\campaign.iconset` (the game's own format) into the icon set, so an ability's technical
   name gets an icon; (4) the stream's start (0.9 of the height) could be raised to a weapon's muzzle later.
 - **Code in the plugin, not in campaigns.** New behaviour belongs in the one campaign plugin as general, data-driven
   building blocks (a "mount" job and status, a "flame cone" capability with numbers), registered with the game's

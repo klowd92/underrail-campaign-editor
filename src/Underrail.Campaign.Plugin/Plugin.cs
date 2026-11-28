@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -90,6 +91,7 @@ namespace Underrail.Campaign.Plugin
                 WeaponAbilities.Install(links, HarmonyInstance, Overlay, Game.Tag);
                 Patches.Links = links;
                 Patch("icon set", () => links.IconSetLoad, postfix: nameof(Patches.AddCampaignIcons));
+                Patch("loot tables", () => links.LootTable, postfix: nameof(Patches.AddCampaignLoot));
             }
             catch (Exception ex)
             {
@@ -208,6 +210,46 @@ namespace Underrail.Campaign.Plugin
         internal static void EnsureScripts(MethodBase __originalMethod) => CampaignScriptHost.EnsureScripts(__originalMethod);
 
         internal static Underrail.Campaign.Core.ScriptLinks Links;
+
+        private static Dictionary<string, List<(string Path, int Weight, int Min, int Max)>> _loot;
+
+        /// <summary>A loot category's table: the campaign items listed for it (their "CampaignLoot" property) added. Read once,
+        /// on the first roll (the game's serializer is ready then).</summary>
+        internal static void AddCampaignLoot(object __0, object __result)
+        {
+            try
+            {
+                if (_loot == null)
+                {
+                    _loot = new Dictionary<string, List<(string, int, int, int)>>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var campaign in CampaignPlugin.Overlay.Campaigns)
+                    {
+                        var folder = Path.Combine(campaign, @"data\Rules\Items");
+                        if (!Directory.Exists(folder)) continue;
+                        foreach (var file in Directory.GetFiles(folder, "*.item", SearchOption.AllDirectories))
+                        {
+                            var definition = CampaignPlugin.Game.Read(file, CampaignPlugin.Game.Tag("I"));
+                            var props = Links.ItemProperties.GetValue(definition);
+                            var text = props?.GetType().GetMethod("GetPropertyValue")?.Invoke(props, new object[] { "CampaignLoot" }) as string;
+                            if (string.IsNullOrEmpty(text)) continue;
+                            var path = file.Substring(folder.Length + 1, file.Length - folder.Length - 1 - ".item".Length);
+                            foreach (var e in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':')).Where(p => p.Length == 4))
+                            {
+                                if (!_loot.TryGetValue(e[0], out var list)) _loot[e[0]] = list = new List<(string, int, int, int)>();
+                                list.Add((path, int.Parse(e[1]), int.Parse(e[2]), int.Parse(e[3])));
+                            }
+                        }
+                    }
+                    if (_loot.Count > 0) CampaignPlugin.Logger.LogInfo($"Campaign loot: {string.Join(", ", _loot.Select(kv => $"{kv.Key} {kv.Value.Count}"))}");
+                }
+                if (__result is IList table && _loot.TryGetValue(__0.ToString(), out var entries))
+                    foreach (var (path, weight, min, max) in entries) table.Add(Links.MakeLootEntry(path, weight, min, max));
+            }
+            catch (Exception ex)
+            {
+                CampaignPlugin.Logger.LogError($"Could not add campaign loot: {ex.GetBaseException()}");
+            }
+        }
 
         /// <summary>After the game loads its icon set: every campaign's data\icons\campaign.iconset entries added (named icons for
         /// abilities, status effects, items), keyed lower-case as the game keys its own.</summary>

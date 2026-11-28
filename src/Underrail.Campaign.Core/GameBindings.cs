@@ -208,6 +208,8 @@ namespace Underrail.Campaign.Core
                 if (ap <= 0 || range <= 0 || damage == null || damage.GetType() != links.FlameDamage.FieldType) throw new InvalidOperationException($"the M60's numbers: AP {ap}, range {range}, damage {damage}");
                 if (!links.Grants(items.Make(@"weapons\xpbl\chainsword", 1), "Chainsaw")) throw new InvalidOperationException("the Chainsword doesn't grant Chainsaw");
                 links.ActiveWeaponOf(character);
+                // Loot: an entry made for a library item, as the plugin adds campaign items.
+                if (links.MakeLootEntry(@"weapons\steelcrowbar", 3, 1, 30) == null) throw new InvalidOperationException("no loot entry made");
             });
             Try("stores and merchants: store file, shipments, the store loader (the plugin's patch), merchant aspect", "StoreDocument, Merchants, Plugin.cs store loader", () =>
             {

@@ -401,6 +401,11 @@ Other trigger kinds seen in cc22 (from the code, `a1w`, `bop`):
   weapon's damage (WI:D), range (WI:MR) and AP (WI:AP), burning chance from its on-hit; (3) campaign named icons: the plugin
   merges a campaign's `data\icons\campaign.iconset` (the game's own format) into the icon set, so an ability's technical
   name gets an icon; (4) the stream's start (0.9 of the height) could be raised to a weapon's muzzle later.
+- **Random loot (2026-11-29).** The item range generator (IRG, category = the real enum ItemRange) rolls from a code table:
+  a static (ItemRange) → new List<entry> per call, entries (generator, weight, count, min level, max level, dlc, condition)
+  built from named factories (`"haxxor"` → an IR generator around an item made from a library path). The plugin appends
+  campaign items (their "CampaignLoot" property) to the list. Crafting blueprints (slots, filters, quality) are code
+  (the item crafter project extracts them from the decompiled C#): new recipes need a plugin building block of their own.
 - **Code in the plugin, not in campaigns.** New behaviour belongs in the one campaign plugin as general, data-driven
   building blocks (a "mount" job and status, a "flame cone" capability with numbers), registered with the game's
   serializer (patch the binder's tag lookup) so campaigns stay data. Saves that hold the new types then need the plugin.

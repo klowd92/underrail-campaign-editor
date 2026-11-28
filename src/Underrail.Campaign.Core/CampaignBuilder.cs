@@ -128,7 +128,7 @@ namespace Underrail.Campaign.Core
         {
             Known(o, w, "id", "like", "name", "description", "icon", "level", "value", "weight", "stack", "damage", "actionPoints", "critChance", "critDamage",
                 "strength", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit",
-                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "notes");
+                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "loot", "notes");
             var id = Id(o, "id", w);
             var like = Item(Str(o, "like", w), w + ".like");
             ItemDefinition item;
@@ -203,6 +203,18 @@ namespace Underrail.Campaign.Core
             }
             catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
             if (o.ContainsKey("icon")) item.Icon = Icon(Str(o, "icon", w), id, w + ".icon");
+            if (o.ContainsKey("loot"))
+            {
+                var loot = List(o, "loot", w).Select((l, k) =>
+                {
+                    var lw = $"{w}.loot[{k}]";
+                    Known(l, lw, "category", "weight", "levels", "notes");
+                    var levels = l.ContainsKey("levels") ? Pair(l["levels"], lw + ".levels") : (0, int.MaxValue);
+                    return new ItemLoot { Category = Choice(Str(l, "category", lw), ItemDefinition.LootCategories(_game), lw + ".category"), Weight = Math.Max(1, Int(l, "weight", lw, 3)),
+                        MinLevel = levels.Item1, MaxLevel = levels.Item2 };
+                }).ToList();
+                item.Loot = loot;
+            }
             if (o.ContainsKey("use"))
             {
                 if (o["use"] == null) item.Use = null;

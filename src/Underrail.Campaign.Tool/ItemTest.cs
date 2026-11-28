@@ -207,7 +207,7 @@ namespace Underrail.Campaign.Tool
             var uses = Build(@"{ ""id"": ""stim"", ""like"": ""Health Hypo"", ""name"": ""Swift Stim"",
                   ""use"": { ""title"": ""Injecting"", ""ap"": 10, ""consumed"": true, ""buff"": { ""code"": ""swift"", ""name"": ""Swift"", ""minutes"": 10,
                     ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.3 }, { ""effect"": ""MBAFE"", ""baseAbilityName"": ""Agility"", ""value"": 2 } ] } } },
-                { ""id"": ""fuel"", ""like"": ""Fusion Cell"", ""name"": ""Bike Fuel"" },
+                { ""id"": ""fuel"", ""like"": ""Fusion Cell"", ""name"": ""Bike Fuel"", ""loot"": [ { ""category"": ""Tech"", ""weight"": 5, ""levels"": [1, 20] } ] },
                 { ""id"": ""bike_key"", ""like"": ""devices\\compass"", ""name"": ""Bike Key"",
                   ""use"": { ""title"": ""Riding"", ""ap"": 0, ""seconds"": 1, ""mount"": { ""code"": ""bike"", ""name"": ""Riding the Junk Bike"", ""look"": ""v_xpbl_aegispatroller_ags"",
                     ""icon"": ""Sprint"", ""fuel"": ""fuel"", ""minutesPerFuel"": 30, ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.6 }, { ""effect"": ""MSFE1"", ""skillName"": ""Stealth"", ""value"": -50 } ] } } }");
@@ -215,6 +215,7 @@ namespace Underrail.Campaign.Tool
             var keyUse = uses != null ? null : ItemDefinition.Open(game, CampaignItems.File(campaign, "bike_key")).Use;
             Check(stimUse != null && stimUse.Script == CampaignScripts.Buff && (int)stimUse.Parameters[CampaignScripts.Minutes] == 10 && stimUse.Consumed
                 && StaticEffects.Words(stimUse.Parameters["effect1"]) == "Agility increased by 2"
+                && ItemDefinition.Open(game, CampaignItems.File(campaign, "fuel")).Loot.Single().ToString() == "Tech:5:1:20"
                 && keyUse != null && keyUse.Script == CampaignScripts.Mount && (string)keyUse.Parameters[CampaignScripts.Look] == "v_xpbl_aegispatroller_ags"
                 && (string)keyUse.Parameters[CampaignScripts.Fuel] == "itemtest_fuel" && (int)keyUse.Parameters[CampaignScripts.MinutesPerFuel] == 30 && keyUse.Parameters.ContainsKey("effect1"),
                 "built from a description: a stim (buff: +30% speed, +2 Agility for 10 minutes, used up) and a bike key (mount: a jet ski rider's look, 30 minutes per fuel item, faster, louder)"
@@ -250,6 +251,7 @@ namespace Underrail.Campaign.Tool
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""abilities"": [ ""FlyLikeABird"" ] }", "items[0].abilities[0]", "an unknown ability"),
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""specialAttack"": ""laserShow"" }", "items[0]", "an unknown weapon attack"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""title"": ""Y"" } }", "items[0].use", "a use that does nothing"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""loot"": [ { ""category"": ""Treasure"" } ] }", "items[0].loot[0].category", "an unknown loot category"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""do"": [ { ""setFaction"": ""pirates_of_nowhere"" } ] } }", "items[0].use.do[0].setFaction", "an unknown faction"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""look"": ""unicorn"" } } }", "items[0].use.mount.look", "a look the game doesn't have"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""fuel"": ""Fusion Cell"" } } }", "items[0].use.mount.minutesPerFuel", "fuel without minutes"),

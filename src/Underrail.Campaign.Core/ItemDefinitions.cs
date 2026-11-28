@@ -29,6 +29,20 @@ namespace Underrail.Campaign.Core
         public Dictionary<string, object> Parameters = new Dictionary<string, object>();
     }
 
+    /// <summary>A loot table entry for a campaign item: the category, its weight among the category's items (the game's are 1 to
+    /// 300; most 1 to 10), and the levels of the loot it appears in.</summary>
+    public sealed class ItemLoot
+    {
+        public string Category;
+        public int Weight = 3, MinLevel = 0, MaxLevel = int.MaxValue;
+        public override string ToString() => $"{Category}:{Weight}:{MinLevel}:{MaxLevel}";
+
+        public static List<ItemLoot> Parse(string text)
+            => (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(e => e.Split(':')).Where(p => p.Length == 4)
+                .Select(p => new ItemLoot { Category = p[0], Weight = int.Parse(p[1], CultureInfo.InvariantCulture), MinLevel = int.Parse(p[2], CultureInfo.InvariantCulture), MaxLevel = int.Parse(p[3], CultureInfo.InvariantCulture) })
+                .ToList();
+    }
+
     /// <summary>Armor's resistance to a damage type: a threshold (taken off each hit) and a percent (0..1) of the rest.</summary>
     public sealed class ItemResistance
     {
@@ -333,6 +347,37 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        // ----- Random loot (the campaign plugin adds the item to the game's loot tables) -----
+
+        public const string LootProperty = "CampaignLoot";
+
+        /// <summary>The loot categories (the game's ItemRange: Tech, Firearms, MedicalDrugs...) the item is rolled in, with a weight
+        /// and the levels it appears at; stored as text in the definition's properties ("Tech:3:1:30;...").</summary>
+        public List<ItemLoot> Loot
+        {
+            get
+            {
+                var text = PropertyList().Cast<object>().Where(p => (string)p.Prop("Name") == LootProperty).Select(p => p.Prop("Value") as string).FirstOrDefault();
+                return ItemLoot.Parse(text);
+            }
+            set
+            {
+                var props = PropertyList();
+                foreach (var p in props.Cast<object>().Where(p => (string)p.Prop("Name") == LootProperty).ToList()) props.Remove(p);
+                if (value == null || value.Count == 0) return;
+                var ranges = LootCategories(Game);
+                foreach (var l in value)
+                    if (!ranges.Contains(l.Category, StringComparer.OrdinalIgnoreCase)) throw new ArgumentException($"no loot category '{l.Category}' (one of {string.Join(", ", ranges)})");
+                var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+                prop.SetProp("Name", LootProperty);
+                prop.SetProp("Value", string.Join(";", value.Select(l => l.ToString())));
+                props.Add(prop);
+            }
+        }
+
+        /// <summary>The game's loot categories (the real enum ItemRange of the item range generator IRG).</summary>
+        public static string[] LootCategories(GameRuntime game) => Enum.GetNames(Data.Field(game.TypeForTag("IRG"), "IRG:IR").FieldType);
+
         /// <summary>The names of the capabilities every item has (I:CS: a bolt's shot, ammo's reload, a consumable's use).</summary>
         public List<string> Capabilities
             => ((IEnumerable)Definition.Get("I:CS") ?? new object[0]).Cast<object>().Select(r => r.Get("CR:CFTN") as string).Where(n => n != null).ToList();
@@ -457,6 +502,7 @@ namespace Underrail.Campaign.Core
                 lines.Add($"armor: resistances {(r.Count == 0 ? "none" : string.Join(", ", r))}; penalty {(ArmorPenalty * 100).ToString("0.#", CultureInfo.InvariantCulture)}%; strength {ArmorStrength}");
             }
             foreach (var e in Effects) lines.Add("when equipped: " + e);
+            foreach (var l in Loot) lines.Add($"random loot: {l.Category}, weight {l.Weight}, levels {l.MinLevel}-{(l.MaxLevel == int.MaxValue ? "any" : l.MaxLevel.ToString())}");
             if (Use is ItemUse use)
                 lines.Add($"use: \"{use.Title}\" ({use.ActionPoints} AP, {use.Milliseconds / 1000.0:0.#} s{(use.Consumed ? ", used up" : "")}) → "
                     + (use.Script != null ? $"script {use.Script}" + (use.Parameters.Count > 0 ? " (" + string.Join(", ", use.Parameters.Select(p => $"{p.Key} {p.Value}")) + ")" : "")

@@ -319,6 +319,11 @@ flamethrower its damage (the first damage range). It is listed under "Gear", as 
 `{ "id": "flamer", "like": "weapons\\xphw\\m60", "name": "Flamer", "damage": [ { "min": 25, "max": 40, "type": "Heat" } ],
 "actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ] }` plus its icon (below).
 
+Random loot: `"loot": [ { "category": "Tech", "weight": 3, "levels": [1, 30] } ]` adds the item to the game's random loot of that
+category (`ctool names` lists them: Tech, Firearms, MedicalDrugs, Food...) for loot of those levels; weights are relative to
+the category's other items (the game's mostly 1 to 10). Untried in the game. New crafting recipes: not possible (the game's
+blueprints are code).
+
 Named icons (top level, before items): `"icons": [ { "name": "ThreadBotFlamethrowerAttack", "picture": "flame.png" } ]`. An
 ability's icon is the named icon of its technical name (the robots' flamethrower has none in the game); status icons and items'
 `icon` may name them too.

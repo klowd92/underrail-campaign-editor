@@ -170,6 +170,22 @@ namespace Underrail.Campaign.Core
             IconSetEntries = Il.FieldForKeyInHierarchy(IconSet, "ISD:I");
             IconName = Il.FieldForKeyInHierarchy(iconEntry, "ID:N");
 
+            // Random loot: the static (ItemRange) → List<entry> table (one per category, built anew on each call); an entry's
+            // constructor (generator, weight, count, min level, max level, string, Func<bool>); the item generator IR (item, bool,
+            // bool); the item factory static (string library path) → item.
+            var itemRange = types.Single(t => t.IsEnum && t.Name == "ItemRange");
+            LootTable = One(types.SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                .Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { itemRange }) && m.ReturnType.IsGenericType && m.ReturnType.GetGenericTypeDefinition() == typeof(List<>)),
+                "the loot table (ItemRange) → List<entry>");
+            var entry = LootTable.ReturnType.GetGenericArguments()[0];
+            LootEntry = One(entry.GetConstructors().Where(c => c.GetParameters().Length == 7 && c.GetParameters()[1].ParameterType == typeof(int) && c.GetParameters()[5].ParameterType == typeof(string)),
+                "the loot entry's constructor (generator, int, int, int, int, string, Func<bool>)");
+            LootGenerator = One(tag("IR").GetConstructors().Where(c => c.GetParameters().Length == 3 && c.GetParameters()[0].ParameterType.IsAssignableFrom(Item) && c.GetParameters()[1].ParameterType == typeof(bool)),
+                "the item generator IR (item, bool, bool)");
+            ItemFactory = One(types.SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                .Where(m => m.ReturnType == Item && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string) })), "the item factory (string) → item");
+            ItemProperties = Il.FieldForKeyInHierarchy(tag("I"), "I:CP");
+
             // The game's serializer clones effects (Clone<T>, a real name).
             Clone = types.Single(t => t.GetMethod("DeserializeFromBinaryFileCompressed") != null).GetMethod("Clone");
         }
@@ -196,6 +212,19 @@ namespace Underrail.Campaign.Core
         public MethodInfo BagItems { get; }
         public MethodInfo BagRemove { get; }
         public MethodInfo Clone { get; }
+        public MethodInfo LootTable { get; }
+        public ConstructorInfo LootEntry { get; }
+        public ConstructorInfo LootGenerator { get; }
+        public MethodInfo ItemFactory { get; }
+        public FieldInfo ItemProperties { get; }
+
+        /// <summary>A loot table entry for a library item: its generator (one item made from the path), weight, levels.</summary>
+        public object MakeLootEntry(string libraryPath, int weight, int minLevel, int maxLevel)
+        {
+            var item = ItemFactory.Invoke(null, new object[] { libraryPath }) ?? throw new ArgumentException($"no item {libraryPath}");
+            var generator = LootGenerator.Invoke(new[] { item, (object)false, false });
+            return LootEntry.Invoke(new[] { generator, (object)weight, 1, minLevel, maxLevel, null, null });
+        }
         public FieldInfo IconTable { get; }
         public MethodInfo IconSetLoad { get; }
         public Type IconSet { get; }

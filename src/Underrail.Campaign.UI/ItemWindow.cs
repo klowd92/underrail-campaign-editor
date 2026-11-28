@@ -580,6 +580,149 @@ namespace Underrail.Campaign.UI
                     body.Children.Add(new Border { Style = S("Card"), Child = abilities });
                 }
 
+                // ----- Using it -----
+                body.Children.Add(Section("WHEN USED"));
+                var usePanel = new StackPanel();
+                var use = item.Use;
+                void Apply(ItemUse u) { item.Use = u; Changed(); }
+                if (use == null)
+                {
+                    usePanel.Children.Add(Dim(item.Capabilities.Count > 0 ? $"Its own uses: {string.Join(", ", item.Capabilities)} (the game's, kept)." : "It has no use."));
+                    if (mine())
+                    {
+                        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+                        foreach (var (label, kind) in new[] { ("Give it a buff", CampaignScripts.Buff), ("Make it a vehicle key", CampaignScripts.Mount) })
+                        {
+                            var b = new Button { Content = label, Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 8, 0) };
+                            AutomationProperties.SetAutomationId(b, kind == CampaignScripts.Buff ? "AddBuffUse" : "AddMountUse");
+                            b.Click += (s, e) =>
+                            {
+                                var code = id.Replace("-", "_");
+                                var u = new ItemUse { Title = kind == CampaignScripts.Buff ? "Using" : "Riding", Script = kind, Milliseconds = 1000,
+                                    ActionPoints = kind == CampaignScripts.Buff ? 10 : 0, Consumed = kind == CampaignScripts.Buff };
+                                u.Parameters[CampaignScripts.Code] = code;
+                                u.Parameters[CampaignScripts.Name] = item.Name;
+                                u.Parameters[CampaignScripts.Icon] = item.Icon ?? "";
+                                u.Parameters[CampaignScripts.Description] = "";
+                                if (kind == CampaignScripts.Buff) { u.Parameters[CampaignScripts.Minutes] = 10; u.Parameters[CampaignScripts.Toggle] = false; }
+                                else { u.Parameters[CampaignScripts.Look] = ""; u.Parameters[CampaignScripts.Fuel] = ""; u.Parameters[CampaignScripts.MinutesPerFuel] = 0; }
+                                Apply(u); Fill();
+                            };
+                            line.Children.Add(b);
+                        }
+                        usePanel.Children.Add(line);
+                        usePanel.Children.Add(Dim("Uses that run the game's jobs (travel, give items, set a variable, start a dialog) are written in the campaign description (\"use\": { \"do\": [...] })."));
+                    }
+                }
+                else
+                {
+                    usePanel.Children.Add(Pairs(
+                        ("Shown as", "The action's name while using it (\"Untwining\")", Field("UseTitle", use.Title ?? "", v => { use.Title = v; Apply(use); return null; }, 160)),
+                        ("Action points", null, Field("UseAP", use.ActionPoints.ToString(Inv), v => Whole(v, 0, 100, n => { use.ActionPoints = n; Apply(use); }))),
+                        ("Seconds", "How long using it takes", Field("UseSeconds", (use.Milliseconds / 1000.0).ToString("0.#", Inv), v => Num(v, 0, 600, n => { use.Milliseconds = (int)Math.Round(n * 1000); Apply(use); }))),
+                        ("Used up", "The item is gone after using it", Choice("UseConsumed", new[] { "No", "Yes" }, use.Consumed ? "Yes" : "No", v => { use.Consumed = v == "Yes"; Apply(use); }, 80))));
+                    usePanel.Children.Add(Row("Description", null, Field("UseDescription", use.Description ?? "", v => { use.Description = v; Apply(use); return null; }, 420)));
+                    if (use.Script == CampaignScripts.Buff || use.Script == CampaignScripts.Mount)
+                    {
+                        bool mount = use.Script == CampaignScripts.Mount;
+                        string P(string key) => use.Parameters.TryGetValue(key, out var v) && v != null ? Convert.ToString(v, Inv) : "";
+                        usePanel.Children.Add(new TextBlock { Text = mount ? "Mounts a vehicle (the campaign plugin): a new look, a riding buff, fuel; using it again gets off" : "Gives a buff (the campaign plugin)",
+                            Foreground = R("Dim"), Margin = new Thickness(0, 8, 0, 2) });
+                        var cells = new List<(string, string, FrameworkElement)>
+                        {
+                            ("Buff name", "Shown on the status bar", Field("UseBuffName", P(CampaignScripts.Name), v => { if (v.Length == 0) return "A name, please."; use.Parameters[CampaignScripts.Name] = v; Apply(use); return null; }, 160)),
+                            ("Code", "Using another item with the same code replaces (or, for vehicles, ends) it", Field("UseCode", P(CampaignScripts.Code), v =>
+                                { if (!CampaignAssets.IsValidId(v)) return "Letters, digits, _ and - only."; use.Parameters[CampaignScripts.Code] = v; Apply(use); return null; }, 120)),
+                        };
+                        if (!mount)
+                        {
+                            cells.Add(("Minutes", "0: until it's used again or removed", Field("UseMinutes", P(CampaignScripts.Minutes), v => Whole(v, 0, 100000, n => { use.Parameters[CampaignScripts.Minutes] = n; Apply(use); }))));
+                            cells.Add(("Using it again", null, Choice("UseToggle", new[] { "renews it", "switches it off" }, (use.Parameters.TryGetValue(CampaignScripts.Toggle, out var t) && t is bool tb && tb) ? "switches it off" : "renews it",
+                                v => { use.Parameters[CampaignScripts.Toggle] = v == "switches it off"; Apply(use); }, 140)));
+                        }
+                        else
+                        {
+                            var bodies = new[] { "(keep the rider's look)" }.Concat(new Characters(game).Models()).ToList();
+                            cells.Add(("Look while riding", "A body of the game's (the jet ski rider: v_xpbl_aegispatroller_ags; the Dreadnought: power_suit)",
+                                Choice("UseLook", bodies, P(CampaignScripts.Look).Length == 0 ? bodies[0] : P(CampaignScripts.Look), v => { use.Parameters[CampaignScripts.Look] = v == bodies[0] ? "" : v; Apply(use); }, 220)));
+                            cells.Add(("Fuel (item)", "An item's name, path or code; empty: no fuel", Field("UseFuel", P(CampaignScripts.Fuel), v =>
+                            {
+                                if (v.Length == 0) { use.Parameters[CampaignScripts.Fuel] = ""; Apply(use); return null; }
+                                var fuel = catalog.Resolve(v) ?? catalog.All().FirstOrDefault(i => string.Equals(i.Name, v, StringComparison.OrdinalIgnoreCase));
+                                if (fuel == null) return $"No item '{v}'.";
+                                use.Parameters[CampaignScripts.Fuel] = fuel.Code; Apply(use); return null;
+                            }, 160)));
+                            cells.Add(("Minutes per fuel", "How long one fuel item lasts", Field("UseFuelMinutes", P(CampaignScripts.MinutesPerFuel), v => Whole(v, 0, 100000, n => { use.Parameters[CampaignScripts.MinutesPerFuel] = n; Apply(use); }))));
+                        }
+                        usePanel.Children.Add(Pairs(cells.ToArray()));
+                        // Its effects: the buff's (or while riding).
+                        var effectList = use.Parameters.Where(kv => kv.Key.StartsWith(CampaignScripts.EffectPrefix, StringComparison.Ordinal) && kv.Value != null)
+                            .OrderBy(kv => int.TryParse(kv.Key.Substring(CampaignScripts.EffectPrefix.Length), out var n) ? n : 0).Select(kv => kv.Value).ToList();
+                        void SetEffects(List<object> fx)
+                        {
+                            foreach (var k in use.Parameters.Keys.Where(k => k.StartsWith(CampaignScripts.EffectPrefix, StringComparison.Ordinal)).ToList()) use.Parameters.Remove(k);
+                            for (int i = 0; i < fx.Count; i++) use.Parameters[CampaignScripts.EffectPrefix + i] = fx[i];
+                            Apply(use);
+                        }
+                        usePanel.Children.Add(new TextBlock { Text = mount ? "While riding" : "Effects", Margin = new Thickness(0, 8, 0, 2) });
+                        if (effectList.Count == 0) usePanel.Children.Add(Dim("None."));
+                        foreach (var (fx, k) in effectList.Select((fx, k) => (fx, k)))
+                        {
+                            var described = StaticEffects.Describe(game, fx);
+                            var remove = new Button { Content = "Remove", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(6, 0, 0, 0), IsEnabled = mine() };
+                            AutomationProperties.SetName(remove, $"Remove use effect {k}");
+                            remove.Click += (s, e) => { var copy = effectList.ToList(); copy.RemoveAt(k); SetEffects(copy); Fill(); };
+                            var cellsFx = new List<(string, string, FrameworkElement)>();
+                            foreach (var p in described.Kind.Parameters.Where(p => p.Editable))
+                            {
+                                var param = p;
+                                var tt = Nullable.GetUnderlyingType(p.Type) ?? p.Type;
+                                bool skill = p.Name.IndexOf("skill", StringComparison.OrdinalIgnoreCase) >= 0 || p.Key.EndsWith(":SN");
+                                bool attribute = p.Name.IndexOf("baseAbility", StringComparison.OrdinalIgnoreCase) >= 0 || p.Key.EndsWith(":BAN");
+                                var logic = new DialogLogic(game);
+                                FrameworkElement input = tt.IsEnum || tt == typeof(bool) || skill || attribute
+                                    ? (FrameworkElement)Choice($"UseEffect{k}_{p.Name}", tt.IsEnum ? Enum.GetNames(tt) : tt == typeof(bool) ? new[] { "True", "False" } : skill ? logic.Skills : logic.Attributes,
+                                        described.Values[p.Name], v => { StaticEffects.Set(described.Kind, fx, param.Name, v); SetEffects(effectList); _open.Dispatcher.BeginInvoke(new Action(Fill)); }, 150)
+                                    : Field($"UseEffect{k}_{p.Name}", described.Values[p.Name], v => { StaticEffects.Set(described.Kind, fx, param.Name, v); SetEffects(effectList); _open.Dispatcher.BeginInvoke(new Action(Fill)); return null; }, 80);
+                                cellsFx.Add((ItemWords.Parameter(p), p.Key, input));
+                            }
+                            var head3 = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+                            DockPanel.SetDock(remove, Dock.Right);
+                            head3.Children.Add(remove);
+                            head3.Children.Add(new TextBlock { Text = described.Words, Foreground = new SolidColorBrush(Color.FromRgb(150, 210, 150)), VerticalAlignment = VerticalAlignment.Center });
+                            usePanel.Children.Add(head3);
+                            if (cellsFx.Count > 0) usePanel.Children.Add(Pairs(cellsFx.ToArray()));
+                        }
+                        if (mine())
+                        {
+                            var kinds = StaticEffects.Kinds(game).Values.Where(k => k.Uses > 0).OrderBy(k => ItemWords.EffectTitle(k.Tag) == k.Tag ? 1 : 0).ThenBy(k => ItemWords.EffectTitle(k.Tag)).ToList();
+                            var pick = new ComboBox { Width = 440, ItemsSource = kinds.Select(ItemWords.EffectChoice).ToList(), IsEditable = true };
+                            AutomationProperties.SetAutomationId(pick, "UseEffectKind");
+                            var add = new Button { Content = "Add effect", Padding = new Thickness(12, 1, 12, 1), Margin = new Thickness(6, 0, 0, 0) };
+                            add.Click += (s, e) =>
+                            {
+                                try { var copy = effectList.ToList(); copy.Add(StaticEffects.Make(game, ItemWords.TagOfChoice(pick.Text), null)); SetEffects(copy); Fill(); }
+                                catch (ArgumentException ex) { Status(ex.Message, true); }
+                            };
+                            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                            line.Children.Add(pick); line.Children.Add(add);
+                            usePanel.Children.Add(line);
+                        }
+                    }
+                    else if (use.Script != null)
+                        usePanel.Children.Add(Dim($"Runs the game's script {use.Script}" + (use.Parameters.Count > 0 ? " (" + string.Join(", ", use.Parameters.Select(p => $"{p.Key} {p.Value}")) + ")" : "")));
+                    else
+                        usePanel.Children.Add(Dim("Runs: " + string.Join("; ", use.Jobs.Select(j => new TriggerLogic(game).Describe(j))) + " (edit in the campaign description)."));
+                    if (mine())
+                    {
+                        var remove = new Button { Content = "Remove the use", Padding = new Thickness(8, 1, 8, 1), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+                        remove.Click += (s, e) => { Apply(null); Fill(); };
+                        usePanel.Children.Add(remove);
+                    }
+                    usePanel.Children.Add(Dim("Buffs and vehicles need the campaign plugin in the game (players install it with the campaign)."));
+                }
+                body.Children.Add(new Border { Style = S("Card"), Child = usePanel });
+
                 body.Children.Add(new Border { Style = S("Card"), Margin = new Thickness(0, 16, 0, 0), Child = Dim(
                     "Use it: sell it in a store, put it in an NPC's gear or a container, or give it from a dialog or trigger; it is in every item list as ★. The game reads items when they are first used: restart it after saving.") });
             }

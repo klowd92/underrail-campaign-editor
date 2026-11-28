@@ -159,6 +159,15 @@ namespace Underrail.Campaign.Core
                 var all = ItemAbilities.All(item.Game);
                 foreach (var a in abilities) lines.Add(("ability", "   " + (all.TryGetValue(a, out var info) && !string.IsNullOrEmpty(info.Title) ? info.Title : a)));
             }
+            if (item.Use is ItemUse use)
+            {
+                var what = use.Script == CampaignScripts.Mount ? "mounts a vehicle" : use.Script == CampaignScripts.Buff ? "gives a buff" : use.Script == CampaignScripts.RemoveBuff ? "ends a buff"
+                    : use.Script != null ? "runs a script" : "runs jobs";
+                lines.Add(("ability", $"Use: {use.Title} ({use.ActionPoints} AP{(use.Consumed ? ", used up" : "")}): {what}"));
+                if (!string.IsNullOrEmpty(use.Description)) lines.Add(("note", "   " + use.Description));
+                foreach (var e in use.Parameters.Where(p => p.Key.StartsWith(CampaignScripts.EffectPrefix, StringComparison.Ordinal) && p.Value != null).Select(p => p.Value))
+                    lines.Add(("equip", "   " + StaticEffects.Words(e)));
+            }
             if (!string.IsNullOrEmpty(item.Description)) lines.Add(("description", item.Description));
             lines.Add(("weight", $"Weight: {item.Weight.ToString("0.00", Inv)}"));
             if (item.Value.HasValue) lines.Add(("value", $"Value: {item.Value.Value.ToString("0", Inv)}"));

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -176,6 +177,26 @@ namespace Underrail.Campaign.Core
                 if (vest.Resistances.Count == 0 || vest.Effects.Count == 0) throw new InvalidOperationException("the JKK vest's resistances or effects don't read");
                 if (!ItemAbilities.All(game).TryGetValue("Chainsaw", out var chainsaw) || chainsaw.GrantedBy.Count == 0) throw new InvalidOperationException("the ability registry has no Chainsaw on a game item");
                 if (!ItemDefinition.WeaponAttacks(game).Contains("incendiaryBlob")) throw new InvalidOperationException("no incendiaryBlob weapon attack");
+            });
+            Try("campaign scripts (the plugin's): the named-script table and lookup, the food effect as a buff, status effects, the look setter, bags", "CampaignScripts.cs ScriptLinks", () =>
+            {
+                var links = new ScriptLinks(game.Assembly, game.TypeForTag);
+                var effect = StaticEffects.Make(game, "MMSE", new Dictionary<string, object> { ["amount"] = 0.5 });
+                var buff = links.MakeBuff("bindings", "Riding", "Sprint", new[] { effect }, "", 30);
+                if ((string)links.CodeField.GetValue(buff) != CampaignScripts.BuffCode("bindings") || (int)links.Buff.GetProperty("Duration").GetValue(buff, null) != 30 * 60000
+                    || ((IEnumerable)links.StaticEffects.GetValue(buff, null)).Cast<object>().Count() != 1)
+                    throw new InvalidOperationException("a buff made from the food effect doesn't hold its code, duration or effects");
+                links.StatusEffect.GetProperty("ExpiredAction").SetValue(buff, CampaignScripts.MountExpired, null);
+                // A game character as the scripts reach one: its creature aspect, character, status effects, look, bag.
+                var characters = new Characters(game);
+                var ezra = characters.Read(characters.GameCatalog().First(c => c.Definition == "ezra").File);
+                var creature = ezra.Creature;
+                var character = links.CharacterOf(creature);
+                if (character == null || !links.Character.IsInstanceOfType(character)) throw new InvalidOperationException("a creature aspect's character isn't found");
+                links.Buffs(character, "bindings");
+                if (string.IsNullOrEmpty(links.LookOf(creature))) throw new InvalidOperationException("a creature's look doesn't read");
+                links.CustomPropertiesOf(character);
+                if (links.UseUp(character, "no.such.item")) throw new InvalidOperationException("used up an item that isn't there");
             });
             Try("stores and merchants: store file, shipments, the store loader (the plugin's patch), merchant aspect", "StoreDocument, Merchants, Plugin.cs store loader", () =>
             {

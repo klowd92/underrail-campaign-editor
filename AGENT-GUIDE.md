@@ -287,6 +287,26 @@ Variables are the game's: shared by every dialog and trigger, saved with the gam
                { "effect": "MMSE", "amount": -0.05 } ],
   "abilities": [ "ThreadBotFlamethrowerAttack" ] }   // usable while equipped; "keepAbilities": false drops the copied ones
 ```
+Using an item (`"use"`): what happens when the player uses it from the inventory. One of:
+```json
+"use": { "title": "Calling", "description": "Call the outpost.", "ap": 5, "seconds": 2, "consumed": false,
+         "do": [ { "set": "ex_called", "to": true }, { "giveItem": "SGS Credits", "count": 10 } ] }      // the game's jobs, in order
+"use": { "title": "Injecting", "ap": 10, "consumed": true,
+         "buff": { "code": "swift", "name": "Swift", "minutes": 10, "toggle": false,                      // 0 minutes: until removed
+                   "effects": [ { "effect": "MMSE", "amount": 0.3 } ] } }                                  // a status effect
+"use": { "removeBuff": "swift" }
+"use": { "title": "Riding", "mount": { "code": "bike", "name": "Riding the Junk Bike", "look": "v_xpbl_aegispatroller_ags",
+         "icon": "Sprint", "fuel": "ex_fuel", "minutesPerFuel": 30,
+         "effects": [ { "effect": "MMSE", "amount": 0.6 }, { "effect": "MSFE1", "skillName": "Stealth", "value": -50 } ] } }
+```
+`do` takes the trigger jobs (set, startQuest, giveItem, travel, startDialog without "with"...). `buff`, `removeBuff` and `mount` are
+the campaign plugin's (players get it with the campaign): a buff is a status effect with the given effects; using the item
+again renews it (`"toggle": true`: switches it off). A mount changes the rider's look to a game body (`look`: the NPC
+studio's Look list; `power_suit` the Dreadnought, `v_xpbl_aegispatroller_ags` a jet ski rider), applies the effects while
+riding, uses up one `fuel` item per `minutesPerFuel` and gets off when the fuel runs out; using the key again gets off.
+`icon`: one of the game's named status icons (`Sprint`, `Status.DreadnoughtPiloting`) or an item (its icon); none: the item's.
+None of it has been tried in the game yet: say so.
+
 Abilities: `ctool abilities` lists those the game's equipment grants (Chainsaw, cleave, Sweep, Boom!...); `--all` adds the
 creatures' (ThreadBotFlamethrowerAttack: a flame cone). Those no game item grants are untried for the player: say so.
 Effects: `ctool effects <word>` finds a kind by what it does (`ctool effects perception`, `night`, `movement`) and prints
@@ -361,7 +381,8 @@ verified in the game yet):
 - New looks for NPCs and creatures: not yet (pick a game body). New floors, walls and objects: yes (ART-GUIDE.md).
 - Feats (special abilities) of NPCs: kept from the character you start from; not editable yet. Patrols and schedules: no.
 - New items: made "like" a game item, with new names, icons, numbers, armor and effects from the game's 85 kinds (`items`).
-  Abilities from the game's 321 (a flamer can grant the robots' flame cone: untried in the game). Not yet: effects and
+  Abilities from the game's 321 (a flamer can grant the robots' flame cone: untried in the game). Uses: game jobs, buffs,
+  vehicles (a borrowed look; untried in the game). Not yet: effects and
   abilities the game doesn't have, new animations, new ammo types (new ammo items of existing types are fine), vehicles, crafting
   recipes for new items; random loot and the game's own stores never roll them.
   Objects are scenery (no new interactive objects).

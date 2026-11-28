@@ -115,7 +115,7 @@ namespace Underrail.Campaign.Core
         {
             Known(o, w, "id", "like", "name", "description", "icon", "level", "value", "weight", "stack", "damage", "actionPoints", "critChance", "critDamage",
                 "strength", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit",
-                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "notes");
+                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "notes");
             var id = Id(o, "id", w);
             var like = Item(Str(o, "like", w), w + ".like");
             ItemDefinition item;
@@ -190,6 +190,17 @@ namespace Underrail.Campaign.Core
             }
             catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
             if (o.ContainsKey("icon")) item.Icon = Icon(Str(o, "icon", w), id, w + ".icon");
+            if (o.ContainsKey("use"))
+            {
+                if (o["use"] == null) item.Use = null;
+                else
+                {
+                    var use = Use(Obj(o["use"], w + ".use"), item, w + ".use");
+                    try { item.Use = use; }
+                    catch (ArgumentException ex) { throw new BuildException(w + ".use", ex.Message); }
+                    _log($"  {item.Describe().First(l => l.StartsWith("use:"))}");
+                }
+            }
             CampaignItems.Save(_game, _campaign, id, item);
             _log($"item {item.Name}: {CampaignItems.LibraryPath(CampaignName, id)} (code {item.Code}, like {like.Path})");
         }
@@ -219,6 +230,86 @@ namespace Underrail.Campaign.Core
                 ?? throw new BuildException(w + ".effect", $"no on-hit effect '{name}' on the game's weapons (ctool hit-effects lists them: {string.Join(", ", known.Take(12))}...)");
             return new ItemHitEffect { Name = match, Chance = Num(h, "chance", w, 1, 0, 1), Power = Int(h, "power", w, 1), Visible = !Bool(h, "hidden", w, false) };
         }
+
+        /// <summary>"use": what using the item does: game jobs ("do", as triggers' jobs), or one of the campaign plugin's scripts:
+        /// a buff, removing a buff, mounting a vehicle.</summary>
+        private ItemUse Use(Dictionary<string, object> u, ItemDefinition item, string w)
+        {
+            Known(u, w, "title", "description", "ap", "seconds", "consumed", "animation", "do", "buff", "removeBuff", "mount", "notes");
+            var use = new ItemUse
+            {
+                Title = Str(u, "title", w, "Using"), Description = Str(u, "description", w, ""), ActionPoints = Int(u, "ap", w, 0),
+                Milliseconds = (int)Math.Round(Num(u, "seconds", w, 1, 0, 600) * 1000), Consumed = Bool(u, "consumed", w, false),
+                Animation = u.ContainsKey("animation") ? Str(u, "animation", w) : null,
+            };
+            var kinds = new[] { "do", "buff", "removeBuff", "mount" }.Where(u.ContainsKey).ToList();
+            if (kinds.Count != 1) throw new BuildException(w, "a use does one of: \"do\" (game jobs), \"buff\", \"removeBuff\", \"mount\"");
+            switch (kinds[0])
+            {
+                case "do":
+                    foreach (var (a, k) in Items(u, "do").Select((a, k) => (a, k))) use.Jobs.Add(TriggerJob(a, $"{w}.do[{k}]", n => NpcId(n, $"{w}.do[{k}]")));
+                    if (use.Jobs.Count == 0) throw new BuildException(w + ".do", "at least one job");
+                    break;
+                case "removeBuff":
+                    use.Script = CampaignScripts.RemoveBuff;
+                    use.Parameters[CampaignScripts.Code] = Id(u, "removeBuff", w);
+                    break;
+                case "buff":
+                {
+                    var b = Obj(u["buff"], w + ".buff");
+                    var bw = w + ".buff";
+                    Known(b, bw, "code", "name", "minutes", "toggle", "icon", "description", "effects", "notes");
+                    use.Script = CampaignScripts.Buff;
+                    use.Parameters[CampaignScripts.Code] = Id(b, "code", bw);
+                    use.Parameters[CampaignScripts.Name] = Str(b, "name", bw);
+                    use.Parameters[CampaignScripts.Minutes] = Int(b, "minutes", bw, 0);
+                    use.Parameters[CampaignScripts.Toggle] = Bool(b, "toggle", bw, false);
+                    use.Parameters[CampaignScripts.Icon] = b.ContainsKey("icon") ? StatusIcon(Str(b, "icon", bw), bw + ".icon") : item.Icon;
+                    use.Parameters[CampaignScripts.Description] = Str(b, "description", bw, "");
+                    AddEffects(use, b, bw);
+                    break;
+                }
+                case "mount":
+                {
+                    var m = Obj(u["mount"], w + ".mount");
+                    var mw = w + ".mount";
+                    Known(m, mw, "code", "name", "look", "icon", "description", "fuel", "minutesPerFuel", "effects", "notes");
+                    use.Script = CampaignScripts.Mount;
+                    use.Parameters[CampaignScripts.Code] = Id(m, "code", mw);
+                    use.Parameters[CampaignScripts.Name] = Str(m, "name", mw);
+                    var look = Str(m, "look", mw, "");
+                    if (look.Length > 0)
+                    {
+                        var bodies = new Characters(_game).Models();
+                        look = bodies.FirstOrDefault(x => string.Equals(x, look, StringComparison.OrdinalIgnoreCase))
+                            ?? throw new BuildException(mw + ".look", $"no body '{look}' (the NPC studio's Look list; ctool characters <name> shows a character's body: power_suit is the Dreadnought, v_xpbl_aegispatroller_ags a jet ski rider)");
+                    }
+                    use.Parameters[CampaignScripts.Look] = look;
+                    use.Parameters[CampaignScripts.Icon] = m.ContainsKey("icon") ? StatusIcon(Str(m, "icon", mw), mw + ".icon") : item.Icon;
+                    use.Parameters[CampaignScripts.Description] = Str(m, "description", mw, "");
+                    use.Parameters[CampaignScripts.Fuel] = m.ContainsKey("fuel") ? Item(Str(m, "fuel", mw), mw + ".fuel").Code : "";
+                    use.Parameters[CampaignScripts.MinutesPerFuel] = Int(m, "minutesPerFuel", mw, 0);
+                    if ((string)use.Parameters[CampaignScripts.Fuel] != "" && (int)use.Parameters[CampaignScripts.MinutesPerFuel] <= 0)
+                        throw new BuildException(mw + ".minutesPerFuel", "with fuel, the minutes of riding one fuel item buys (e.g. 30)");
+                    AddEffects(use, m, mw);
+                    break;
+                }
+            }
+            return use;
+        }
+
+        private void AddEffects(ItemUse use, Dictionary<string, object> o, string w)
+        {
+            int n = 0;
+            foreach (var (e, k) in List(o, "effects", w).Select((e, k) => (e, k)))
+            {
+                var made = Effect(e, $"{w}.effects[{k}]");
+                use.Parameters[CampaignScripts.EffectPrefix + n++] = made;
+                _log($"  {(use.Script == CampaignScripts.Mount ? "while riding" : "buff")}: {StaticEffects.Words(made)}");
+            }
+        }
+
+        private Guid? NpcId(string npc, string w) => throw new BuildException(w, "an item's use has no NPC to name: start the dialog without \"with\"");
 
         /// <summary>{"effect": "&lt;kind&gt;", parameters...}: kinds and parameter names from ctool effects. Skill and attribute names
         /// are checked against the game's.</summary>
@@ -259,6 +350,16 @@ namespace Underrail.Campaign.Core
             var other = Item(text, w);
             var icon = ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
             return icon;
+        }
+
+        /// <summary>A status effect's icon: one of the game's named icons ("Status.DreadnoughtPiloting", "Sprint"), or an item's icon.</summary>
+        private string StatusIcon(string text, string w)
+        {
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;
+            if (Pictures.Contains(Path.GetExtension(text).ToLowerInvariant()))
+                throw new BuildException(w, "a buff's icon is one of the game's named icons (Status.DreadnoughtPiloting, Sprint) or an item's (its name or path); pictures are for items' own icons");
+            var other = Item(text, w);
+            return ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
         }
 
         private static double Num(Dictionary<string, object> o, string key, string w, double fallback, double min, double max)

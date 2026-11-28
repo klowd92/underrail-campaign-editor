@@ -53,7 +53,7 @@ Each takes a scratch folder (created, wiped); `<Sample>` is `<game>\Campaigns\Sa
 | `ctool trigger-test <dir>` | a script trigger with a condition and each kind of job, saved and read back |
 | `ctool quest-test <dir>` | quest file, the plugin's registration through the game's lookup, quest actions, zone check |
 | `ctool give-test <dir>` | item catalog, items made from paths, give-item and experience actions, travel |
-| `ctool item-test <dir>` | new items: a weapon like a game one, numbers, icon from a picture (look at `icons.png`), read back; every game icon; effects (every kind the game uses made and described; goggles with +Perception) and armor; abilities (the registry; a flamer granting the robots' flamethrower); made as the game makes items; in a store, an NPC's hands, a give job; package check of a missing item/icon; the description's `items` and its refusals |
+| `ctool item-test <dir>` | new items: a weapon like a game one, numbers, icon from a picture (look at `icons.png`), read back; every game icon; effects (every kind the game uses made and described; goggles with +Perception) and armor; abilities (the registry; a flamer granting the robots' flamethrower); uses (the wreath's read; a radio running jobs; a stim buff and a bike key mount from a description; the riding buff the plugin would make); made as the game makes items; in a store, an NPC's hands, a give job; package check of a missing item/icon; the description's `items` and its refusals |
 | `ctool store-test <dir>` | stores, merchants, start trading, package check of a missing store |
 | `ctool object-test <dir>` | doors and containers (owner, lock with key, contents, random loot, opening job), guarded areas, patrols, hatches: cc22's read in words; new ones saved and read back; zone check; seeing through (view filters, things behind walls) |
 | `ctool pack-test <dir> <Sample>` | packaging: required campaigns, each seeded mistake found, the zip (with Install.cmd, the scripts, BepInEx) |
@@ -76,7 +76,7 @@ the game's story layers, a save's own copy, one tile explained, paths), `ctool t
   transition failed" / "Locale with id ... not found" otherwise).
 - Test campaigns sort before the person's own (`Campaigns\AAQuestTest`), are packaged or built there, and are deleted after;
   `Campaigns\Sample` is never touched (compare an md5 list or file dates).
-- Start `<game>\BepInEx.NET.Framework.Launcher.exe`; `BepInEx\LogOutput.log` lists `Patched ...` (12) and every campaign file
+- Start `<game>\BepInEx.NET.Framework.Launcher.exe`; `BepInEx\LogOutput.log` lists `Patched ...` (13) and `Campaign scripts: ...` and every campaign file
   loaded. "Unable to create the graphics device" means the screen is locked or asleep. Drive it with `tools/window.ps1
   BepInEx.NET.Framework.Launcher shot|click|move|key ...` (the process name: `title:Underrail` can match a terminal tab);
   batch clicks and wait for log lines (`Loading ...<zone>.uz`); the person may play along. Clicks on tiles: calibrate the

@@ -17,6 +17,21 @@ namespace Underrail.Campaign.Core
         public static FieldInfo Field(Type type, string key) => KeyFields.GetOrAdd((type, key), k => Il.FieldForKeyInHierarchy(k.Item1, k.Item2));
 
         public static object Get(this object obj, string key) => Field(obj.GetType(), key).GetValue(obj);
+
+        private static readonly ConcurrentDictionary<(Type, string), (MethodInfo, MethodInfo)> KeyAccessors = new ConcurrentDictionary<(Type, string), (MethodInfo, MethodInfo)>();
+
+        /// <summary>A value by key for types that serialize through methods rather than fields (Il.AccessorsForKey).</summary>
+        public static object GetVia(this object obj, string key)
+        {
+            var (get, _) = KeyAccessors.GetOrAdd((obj.GetType(), key), k => Il.AccessorsForKey(k.Item1, k.Item2));
+            return (get ?? throw new MissingMemberException($"{obj.GetType().Name}: no getter for '{key}'")).Invoke(obj, null);
+        }
+
+        public static void SetVia(this object obj, string key, object value)
+        {
+            var (_, set) = KeyAccessors.GetOrAdd((obj.GetType(), key), k => Il.AccessorsForKey(k.Item1, k.Item2));
+            (set ?? throw new MissingMemberException($"{obj.GetType().Name}: no setter for '{key}'")).Invoke(obj, new[] { value });
+        }
         public static T Get<T>(this object obj, string key) => (T)obj.Get(key);
         public static void Set(this object obj, string key, object value) => Field(obj.GetType(), key).SetValue(obj, value);
 

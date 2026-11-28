@@ -66,7 +66,10 @@ Features, roughly by value (for building proper maps first):
       data; new ammo types: code. Motorcycle: the Dreadnought's mount (hard-wired) shows the recipe; needs code.
     - Phase 4 (only if the person wants it): new behaviour as general building blocks in the campaign plugin (not per-campaign
       DLLs): a parameterized mount job and status (motorcycle), registered with the game's serializer; a bike body.
-    - Next: the in-game test zone (bat, flamer with the three flame routes, goggles with effects; save and reload).
+    - Phase 5 (2026-11-28, offline): item uses: game jobs (`do`), and the plugin's scripts (`Campaign.Buff`, `RemoveBuff`,
+      `Mount` with a borrowed look, fuel and riding effects); ScriptLinks shared by the plugin and `ctool bindings`.
+    - Next: the in-game test zone (bat, flamers, goggles, a stim, a bike key with fuel, a radio; save and reload while
+      riding); then real bike art (`.mux` import) and more scripts (heal, teleport, summon) as campaigns need them.
 
 For sharing: a release zip (`README.txt` for people, `install.ps1` at the top, the guides, the example, the skill;
 `files\` holds the tools, the plugin and BepInEx: `tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).

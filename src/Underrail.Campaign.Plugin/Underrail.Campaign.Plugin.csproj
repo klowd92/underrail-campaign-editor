@@ -21,4 +21,10 @@
     <Reference Include="0Harmony"><HintPath>$(BepInExCore)\0Harmony.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
+  <!-- Shared with the tools: the campaign scripts' names, parameters and links into the game (ctool bindings checks them). -->
+  <ItemGroup>
+    <Compile Include="..\Underrail.Campaign.Core\Il.cs" Link="Shared\Il.cs" />
+    <Compile Include="..\Underrail.Campaign.Core\CampaignScripts.cs" Link="Shared\CampaignScripts.cs" />
+  </ItemGroup>
+
 </Project>

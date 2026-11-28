@@ -1,0 +1,232 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+
+namespace Underrail.Campaign.Core
+{
+    /// <summary>
+    /// The campaign plugin's scripts: general building blocks campaigns configure with data. The game runs named scripts from a
+    /// static registry (name → delegate (entity, entity, Dictionary&lt;string, object&gt;)): the XJL job, an item's usage job
+    /// (UsageJob, script name and parameters) and a status effect's applied/expired/removed action (whose job lookup falls back
+    /// to the registry) all call them. The plugin adds these names; without it they do nothing, and saves hold only game types.
+    /// This file is compiled into the tools and the plugin: the names, the parameters, and every link into the game's code the
+    /// scripts use (<see cref="ScriptLinks"/>), which <c>ctool bindings</c> checks offline.
+    /// </summary>
+    public static class CampaignScripts
+    {
+        public const string Prefix = "Campaign.";
+        /// <summary>A status effect (the game's generic food effect, F09) with the given static effects: for minutes, or until
+        /// removed (0). Toggle: using it again removes it.</summary>
+        public const string Buff = "Campaign.Buff";
+        public const string RemoveBuff = "Campaign.RemoveBuff";
+        /// <summary>Mount (or, when riding, dismount): the look becomes another body, a riding buff applies; one fuel item buys
+        /// some minutes of riding, then the next is used up, and without fuel the rider gets off.</summary>
+        public const string Mount = "Campaign.Mount";
+        /// <summary>The riding buff's expiry action: refuel or dismount.</summary>
+        public const string MountExpired = "Campaign.MountExpired";
+        /// <summary>The riding buff's removal action: the old look back.</summary>
+        public const string MountRemoved = "Campaign.MountRemoved";
+
+        public static readonly string[] All = { Buff, RemoveBuff, Mount, MountExpired, MountRemoved };
+
+        // Parameters (the usage job's property collection; effects as effect0, effect1, ...: game effect objects).
+        public const string Name = "name", Code = "code", Icon = "icon", Minutes = "minutes", Description = "description", Toggle = "toggle",
+            EffectPrefix = "effect", Look = "look", Fuel = "fuel", MinutesPerFuel = "minutesPerFuel";
+
+        /// <summary>Buff codes are prefixed so they never collide with the game's (food, "Dreadnought Piloting").</summary>
+        public static string BuffCode(string code) => "campaign." + code;
+
+        /// <summary>The rider's state, in the character's custom properties.</summary>
+        public const string MountState = "CampaignMount";
+    }
+
+    /// <summary>
+    /// Every link into the game's code the plugin's scripts use, found by serialization tag, real name or a unique signature.
+    /// Each throws when it doesn't find exactly one match, naming what it looked for.
+    /// </summary>
+    public sealed class ScriptLinks
+    {
+        private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+        private const BindingFlags Inst = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+        public ScriptLinks(Assembly game, Func<string, Type> tag)
+        {
+            var types = SafeTypes(game);
+
+            // The named-script registry: a static class with a static Dictionary<string, D> and a static (string) → D lookup,
+            // D a delegate (X, X, Dictionary<string, object>).
+            bool IsScript(Type d) => typeof(Delegate).IsAssignableFrom(d) && d.GetMethod("Invoke") is MethodInfo inv && inv.ReturnType == typeof(void)
+                && inv.GetParameters().Length == 3 && inv.GetParameters()[2].ParameterType == typeof(Dictionary<string, object>)
+                && inv.GetParameters()[0].ParameterType == inv.GetParameters()[1].ParameterType;
+            var lookups = types.Where(t => t.IsAbstract && t.IsSealed).SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                .Where(m => IsScript(m.ReturnType) && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string) })).ToList();
+            ScriptLookup = One(lookups, "the named-script lookup: a static (string) → delegate (X, X, Dictionary<string, object>)");
+            ScriptDelegate = ScriptLookup.ReturnType;
+            ScriptTable = One(ScriptLookup.DeclaringType.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+                .Where(f => f.FieldType == typeof(Dictionary<,>).MakeGenericType(typeof(string), ScriptDelegate)), "the named-script table");
+
+            // Status effects: the generic food effect F09, constructor (code, name, icon, effects[], dynamic effects[], description, minutes).
+            Buff = tag("F09");
+            BuffConstructor = One(Buff.GetConstructors().Where(c => c.GetParameters().Length == 7 && c.GetParameters().Take(3).All(p => p.ParameterType == typeof(string))
+                && c.GetParameters()[3].ParameterType.IsArray && c.GetParameters()[5].ParameterType == typeof(string) && c.GetParameters()[6].ParameterType == typeof(int)),
+                "the food effect's constructor (string, string, string, effect[], dynamic effect[], string, int)");
+            var statusBase = Buff.BaseType;
+            while (statusBase != null && statusBase.GetProperty("ExpiredAction", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) == null) statusBase = statusBase.BaseType;
+            StatusEffect = statusBase ?? throw new MissingMemberException("the status effect base (real property ExpiredAction)");
+            CodeField = FieldReadBy(StatusEffect.GetProperty("Code").GetGetMethod()) ?? throw new MissingMemberException("the field behind the status effect's Code");
+            StaticEffects = StatusEffect.GetProperty("StaticEffects") ?? throw new MissingMemberException("the status effect's StaticEffects");
+
+            // A character's status effects: its real property StatusEffects; add (effect, bool, bool, bool); remove void (effect); Get<T>.
+            var character = types.Single(t => t.GetProperty("StatusEffects", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) != null
+                && t.GetProperty("CustomProperties", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) != null && t.GetProperty("Bag", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) != null);
+            Character = character;
+            var statuses = character.GetProperty("StatusEffects").PropertyType;
+            StatusAdd = One(statuses.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { StatusEffect, typeof(bool), typeof(bool), typeof(bool) })),
+                "adding a status effect (effect, bool, bool, bool)");
+            StatusRemove = One(statuses.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.ReturnType == typeof(void) && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { StatusEffect })),
+                "removing a status effect void (effect)");
+            StatusGet = statuses.GetMethod("Get", BindingFlags.Public | BindingFlags.Instance) ?? throw new MissingMemberException("the status effects' Get<T>");
+
+            // The creature aspect (CEA): its character (CEA:C, a wrapper whose SAP:V is the character) and its look (CEA:M) with
+            // the public void (string) that sets it and refreshes the sprites.
+            Creature = tag("CEA");
+            CharacterHolder = Il.FieldForKeyInHierarchy(Creature, "CEA:C");
+            var lookField = Il.FieldForKeyInHierarchy(Creature, "CEA:M");
+            LookField = lookField;
+            LookSetter = One(Creature.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(m => m.ReturnType == typeof(void)
+                && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string) })
+                && Il.Read(m).Any(i => i.OpCode == OpCodes.Stfld && SafeField(m.Module, i.Token) == lookField)), "the creature's look setter void (string) storing CEA:M");
+
+            // Items in a bag: the item base (real names Id, Stacks, DefinitionProvider, IsLibraryItem), its definition's code I:C.
+            Item = types.Single(t => new[] { "Id", "Stacks", "DefinitionProvider", "IsLibraryItem" }.All(p => t.GetProperty(p, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly) != null));
+            ItemCode = Il.FieldForKeyInHierarchy(tag("I"), "I:C");
+            var bag = character.GetProperty("Bag").PropertyType;
+            BagItems = One(bag.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.GetParameters().Length == 0 && m.ReturnType == typeof(List<>).MakeGenericType(Item)), "the bag's item list");
+            BagRemove = One(bag.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.ReturnType == typeof(bool) && m.GetParameters().Length == 1
+                && m.GetParameters()[0].ParameterType == Item && Il.LoadsString(m, "item")), "the bag's remove bool (item)");
+
+            // The game's serializer clones effects (Clone<T>, a real name).
+            Clone = types.Single(t => t.GetMethod("DeserializeFromBinaryFileCompressed") != null).GetMethod("Clone");
+        }
+
+        public MethodInfo ScriptLookup { get; }
+        public Type ScriptDelegate { get; }
+        public FieldInfo ScriptTable { get; }
+        public Type Buff { get; }
+        public ConstructorInfo BuffConstructor { get; }
+        public Type StatusEffect { get; }
+        public FieldInfo CodeField { get; }
+        public PropertyInfo StaticEffects { get; }
+        public Type Character { get; }
+        public MethodInfo StatusAdd { get; }
+        public MethodInfo StatusRemove { get; }
+        public MethodInfo StatusGet { get; }
+        public Type Creature { get; }
+        public FieldInfo CharacterHolder { get; }
+        private readonly Dictionary<Type, FieldInfo> _characterValue = new Dictionary<Type, FieldInfo>();
+        public FieldInfo LookField { get; }
+        public MethodInfo LookSetter { get; }
+        public Type Item { get; }
+        public FieldInfo ItemCode { get; }
+        public MethodInfo BagItems { get; }
+        public MethodInfo BagRemove { get; }
+        public MethodInfo Clone { get; }
+
+        /// <summary>The effect type a buff's static effects are (the constructor's effect array's element type).</summary>
+        public Type EffectType => BuffConstructor.GetParameters()[3].ParameterType.GetElementType();
+
+        // ----- Using them (the plugin's scripts; the tools check them in bindings) -----
+
+        /// <summary>The creature aspect of an entity (its real property Aspects), or null.</summary>
+        public object CreatureOf(object entity)
+        {
+            if (entity == null) return null;
+            var aspects = entity.GetType().GetProperty("Aspects")?.GetValue(entity, null) as IEnumerable;
+            return aspects?.Cast<object>().FirstOrDefault(a => Creature.IsInstanceOfType(a));
+        }
+
+        /// <summary>The character of a creature aspect: CEA:C holds a wrapper (declared as an interface) whose SAP:V is it.</summary>
+        public object CharacterOf(object creature)
+        {
+            var holder = creature == null ? null : CharacterHolder.GetValue(creature);
+            if (holder == null) return null;
+            FieldInfo value;
+            lock (_characterValue)
+                if (!_characterValue.TryGetValue(holder.GetType(), out value))
+                    _characterValue[holder.GetType()] = value = Il.FieldForKeyInHierarchy(holder.GetType(), "SAP:V");
+            return value.GetValue(holder);
+        }
+
+        public object StatusEffectsOf(object character) => character.GetType().GetProperty("StatusEffects").GetValue(character, null);
+        public object CustomPropertiesOf(object character) => character.GetType().GetProperty("CustomProperties").GetValue(character, null);
+
+        /// <summary>The character's active campaign buffs with this code (food effects whose Code is campaign.&lt;code&gt;).</summary>
+        public List<object> Buffs(object character, string code)
+            => ((IEnumerable)StatusGet.MakeGenericMethod(Buff).Invoke(StatusEffectsOf(character), null)).Cast<object>()
+                .Where(b => string.Equals(CodeField.GetValue(b) as string, CampaignScripts.BuffCode(code), StringComparison.OrdinalIgnoreCase)).ToList();
+
+        /// <summary>A new buff: the food effect made with the given effects, its code set to campaign.&lt;code&gt;, lasting minutes (0: until removed).</summary>
+        public object MakeBuff(string code, string name, string icon, IEnumerable<object> effects, string description, int minutes)
+        {
+            var array = Array.CreateInstance(EffectType, 0);
+            var list = effects.Select(e => Clone.MakeGenericMethod(e.GetType()).Invoke(null, new[] { e })).ToList();
+            var typed = Array.CreateInstance(EffectType, list.Count);
+            for (int i = 0; i < list.Count; i++) typed.SetValue(list[i], i);
+            var dynamicEffects = Array.CreateInstance(BuffConstructor.GetParameters()[4].ParameterType.GetElementType(), 0);
+            var buff = BuffConstructor.Invoke(new object[] { code, name, icon, typed, dynamicEffects, description, 0 });
+            CodeField.SetValue(buff, CampaignScripts.BuffCode(code));
+            Buff.GetProperty("Duration").SetValue(buff, Math.Max(0, minutes) * 60000, null);
+            return buff;
+        }
+
+        public void AddBuff(object character, object buff) => StatusAdd.Invoke(StatusEffectsOf(character), new[] { buff, (object)false, false, false });
+        public void RemoveStatus(object character, object buff) => StatusRemove.Invoke(StatusEffectsOf(character), new[] { buff });
+
+        public string LookOf(object creature) => LookField.GetValue(creature) as string;
+        public void SetLook(object creature, string look) => LookSetter.Invoke(creature, new object[] { look });
+
+        /// <summary>Uses up one item with this code from the character's bag; false when there is none.</summary>
+        public bool UseUp(object character, string code)
+        {
+            var bag = character.GetType().GetProperty("Bag").GetValue(character, null);
+            foreach (var item in ((IEnumerable)BagItems.Invoke(bag, null)).Cast<object>())
+            {
+                var definition = item.GetType().GetProperty("Definition")?.GetValue(item, null);
+                if (definition == null || !string.Equals(ItemCode.GetValue(definition) as string, code, StringComparison.OrdinalIgnoreCase)) continue;
+                var stacks = item.GetType().GetProperty("Stacks");
+                int n = (int)stacks.GetValue(item, null);
+                if (n > 1) stacks.SetValue(item, n - 1, null);
+                else BagRemove.Invoke(bag, new[] { item });
+                return true;
+            }
+            return false;
+        }
+
+        // ----- Helpers -----
+
+        private static T One<T>(IEnumerable<T> found, string what)
+        {
+            var list = found.ToList();
+            if (list.Count != 1) throw new MissingMemberException($"{what}: expected one, found {list.Count}");
+            return list[0];
+        }
+
+        private static FieldInfo FieldReadBy(MethodInfo getter)
+            => getter == null ? null : Il.Read(getter).Where(i => i.OpCode == OpCodes.Ldfld).Select(i => SafeField(getter.Module, i.Token)).FirstOrDefault(f => f != null);
+
+        private static FieldInfo SafeField(Module module, int token)
+        {
+            try { return module.ResolveField(token); }
+            catch (ArgumentException) { return null; }
+        }
+
+        private static Type[] SafeTypes(Assembly game)
+        {
+            try { return game.GetTypes(); }
+            catch (ReflectionTypeLoadException ex) { return ex.Types.Where(t => t != null).ToArray(); }
+        }
+    }
+}

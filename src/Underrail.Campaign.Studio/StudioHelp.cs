@@ -173,6 +173,7 @@ F1 | this help"),
 # Armor and effects
 - Armor (vests, helmets, goggles, boots, belts): **resistances** per damage type (a threshold taken off each hit, then a percent of the rest), the **armor penalty** and the **strength** needed.
 - **When equipped**: what wearing or holding it does, in the game's own words (Night Vision, Perception increased by 2...). **Add effect** offers the 85 kinds the game's items use; change the numbers after adding. Skill and attribute names are the game's (Guns, Perception).
+- **When used**: a buff (a status effect with effects, for some minutes or until switched off) or a vehicle key (the rider takes another look, gets the riding effects, uses up fuel; using it again gets off). Uses that travel, give items or set variables are written in the campaign description. These need the campaign plugin, which players install with the campaign.
 - **Abilities**: what the player can use while it is equipped: a weapon's special attack (Chainsaw, cleave), a device's use. Creatures' abilities (the robots' Flamethrower) are offered too: try them in the game.
 > Saves keep an item's file path: players need the campaign installed, and renaming the campaign folder breaks its items."),
         };

@@ -12,7 +12,8 @@ namespace Underrail.Campaign.Plugin
 {
     /// <summary>
     /// Loads campaign content (&lt;game&gt;\Campaigns\&lt;name&gt;\data) into Underrail without modifying game files:
-    /// zones, zone layers, dialogs, locale definitions, characters, stores, items, quests, sprite models and textures. Run the game with BepInEx.NET.Framework.Launcher.exe.
+    /// zones, zone layers, dialogs, locale definitions, characters, stores, items, quests, sprite models and textures; and
+    /// runs the campaign scripts (items' uses: buffs, mounts). Run the game with BepInEx.NET.Framework.Launcher.exe.
     /// </summary>
     [BepInPlugin("klowd92.underrail.campaign", "Underrail Campaign", "1.0.3")]
     public sealed class CampaignPlugin : BasePlugin
@@ -78,6 +79,18 @@ namespace Underrail.Campaign.Plugin
                         && GameTypes.Takes(m, typeof(string), typeof(bool)), "item loader");
                 },
                 prefix: nameof(Patches.RedirectItem));
+            // Campaign scripts (items' uses, status effects' actions, XJL jobs): added to the game's named-script table before its
+            // first lookup. Every link they use is in ScriptLinks (shared with ctool bindings).
+            try
+            {
+                var links = new Underrail.Campaign.Core.ScriptLinks(assembly, Game.Tag);
+                CampaignScriptHost.Install(links);
+                Patch("named scripts", () => links.ScriptLookup, prefix: nameof(Patches.EnsureScripts));
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"Could not find what the campaign scripts need: {ex.GetBaseException().Message}");
+            }
             // Sprite models: the model library scans data\Meta\Materialization\Locale once, in its constructor (string folder),
             // into a private Dictionary<string, model>.
             Patch("model library", () =>
@@ -187,6 +200,8 @@ namespace Underrail.Campaign.Plugin
                 CampaignPlugin.Logger.LogError($"Could not add campaign quest texts: {ex}");
             }
         }
+
+        internal static void EnsureScripts(MethodBase __originalMethod) => CampaignScriptHost.EnsureScripts(__originalMethod);
 
         internal static void RedirectFirstArgument(ref string __0) => __0 = Redirect(__0);
 

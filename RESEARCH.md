@@ -360,6 +360,23 @@ Other trigger kinds seen in cc22 (from the code, `a1w`, `bop`):
   motorcycle needs code: a parameterized copy of `SPS`/`DDA`/`DPSE` (body, gear, tokens, status effects, mountable
   object) in the campaign plugin, plus a bike look for each animation and facing (a body, `.mux`). Fuel: a token ability
   that uses up an item, or a trigger/variable scheme.
+- **Item uses (built 2026-11-28).** Any item can be used through the capability `genericUseJobItem` (I:CS) and a usage job
+  (`IJD0`) in the definition's properties (I:CP, "UsageJob"): `I` the action's name, `T` description, `G` the animation,
+  `J` a job (any; `QDJJ` runs a list in order, `QDJJ:D` a delay), `L` a named script, `C` its parameters (a property
+  collection: the script's Dictionary), `A` milliseconds, `P` action points, `Y` used up, `B`/`E` sounds, `D`/`X` when it can
+  be used. The usage job serializes through methods: the tools find each key's getter and setter in GetObjectData and the
+  loading constructor (`Il.AccessorsForKey`). The mushroom wreath runs the script `LIJUMW`.
+- **Named scripts.** A static Dictionary<string, delegate (entity, entity, Dictionary<string, object>)> filled from methods
+  with a name attribute; its static (string) lookup serves XJL jobs, usage jobs and, as a fallback, status effects' actions
+  (the job lookup for `ExpiredAction`/`RemovedAction`/`AppliedAction` tries a job type of that name, then the script table;
+  the action gets "StatusEffect" in its arguments). The plugin adds `Campaign.*` scripts before the first lookup (delegates
+  of the game's type built with expressions). Usage jobs pass (performer, user, arguments); status actions (null, owner).
+- **Buffs.** The food effect `F09` is generic: constructor (code, name, icon, effects[], dynamic effects[], description,
+  minutes); `Code` (a field behind a getter) decides which effects replace each other (food replaces food), so campaign
+  buffs get `campaign.<code>`; `Duration` 0 lasts until removed. A character's `StatusEffects` adds (effect, bool, bool,
+  bool), removes void (effect), lists `Get<T>`. The creature aspect's public void (string) sets the look (CEA:M) and
+  refreshes the sprites. The rider's previous look and ride (plain text) live in the character's `CustomProperties`, which
+  saves keep.
 - **Code in the plugin, not in campaigns.** New behaviour belongs in the one campaign plugin as general, data-driven
   building blocks (a "mount" job and status, a "flame cone" capability with numbers), registered with the game's
   serializer (patch the binder's tag lookup) so campaigns stay data. Saves that hold the new types then need the plugin.

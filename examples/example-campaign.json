@@ -8,7 +8,10 @@
       "icon": "weapons\\rollingpin", "level": 3, "value": 80, "weight": 2.5,
       "damage": [10, 18], "actionPoints": 18, "critChance": 0.08, "onHit": [ { "effect": "daze", "chance": 0.1 } ] },
     { "id": "ex_goggles", "like": "Nightvision Goggles", "name": "Scout Goggles", "description": "Night vision with a ranging overlay.",
-      "value": 1400, "effects": [ { "effect": "MBAFE", "baseAbilityName": "Perception", "value": 1 } ] }
+      "value": 1400, "effects": [ { "effect": "MBAFE", "baseAbilityName": "Perception", "value": 1 } ] },
+    { "id": "ex_stim", "like": "Health Hypo", "name": "Outpost Stim", "description": "Marta's own brew. Quick feet for a while.", "value": 60,
+      "use": { "title": "Injecting", "ap": 10, "consumed": true,
+               "buff": { "code": "ex_stim", "name": "Outpost Stim", "minutes": 5, "effects": [ { "effect": "MMSE", "amount": 0.2 } ] } } }
   ],
 
   "quests": [
@@ -19,7 +22,7 @@
   "stores": [
     { "name": "ex_marta", "from": "cc_heidi", "restockMinutes": 1440,
       "shipments": [
-        { "name": "Stock", "items": [ { "item": "Health Hypo", "count": 6 }, { "item": "Bandage", "count": 10 }, { "item": "weapons\\glock17", "count": 1 }, { "item": "ex_bat", "count": 1 }, { "item": "ex_goggles", "count": 1 } ] },
+        { "name": "Stock", "items": [ { "item": "Health Hypo", "count": 6 }, { "item": "Bandage", "count": 10 }, { "item": "weapons\\glock17", "count": 1 }, { "item": "ex_bat", "count": 1 }, { "item": "ex_goggles", "count": 1 }, { "item": "ex_stim", "count": 3 } ] },
         { "name": "After the den", "when": { "var": "ex_den_found", "is": true }, "items": [ { "item": "grenades\\emp1", "count": 4 } ] }
       ] }
   ],

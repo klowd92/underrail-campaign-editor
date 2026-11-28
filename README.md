@@ -220,6 +220,9 @@ Start menu: **Underrail NPC Studio**. F1 has a tutorial.
   abilities`). Saved as
   `data\Rules\Items\Custom\<campaign>\<id>.item` (gzipped) and `data\icons\Custom\<campaign>\<id>.xnb`; the plugin's item
   loader reads them, and every item list shows them first (★). Saves keep an item's path: players need the campaign.
+  **When used**: an item can run the game's jobs (travel, give items, set a variable, start a dialog), or the campaign
+  plugin's scripts: a buff (a status effect with any of the effects, for minutes or until switched off) or a vehicle (a
+  key: the rider takes another body's look, gets the riding effects, uses up fuel; using it again gets off).
   `ctool item-test <dir>` (offline; not yet seen in the game).
 - **Package** (toolbar, also in the map editor): the same checks and zip as `ctool pack` (below).
 - Not yet: feats, a dialog test player.

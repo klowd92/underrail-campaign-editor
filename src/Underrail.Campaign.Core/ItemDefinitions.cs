@@ -17,6 +17,18 @@ namespace Underrail.Campaign.Core
         public override string ToString() => $"{Min}-{Max} {Type}";
     }
 
+    /// <summary>What using an item does: a title ("Untwining") and description shown on its use, the time and action points it
+    /// takes, whether the item is used up, the character's animation while using it, and either game jobs (travel, give items,
+    /// set a variable, start a dialog... run in order) or a named script with parameters (the campaign plugin's: Campaign.*).</summary>
+    public sealed class ItemUse
+    {
+        public string Title, Description, Animation, Script;
+        public int Milliseconds = 1000, ActionPoints;
+        public bool Consumed;
+        public List<object> Jobs = new List<object>();
+        public Dictionary<string, object> Parameters = new Dictionary<string, object>();
+    }
+
     /// <summary>Armor's resistance to a damage type: a threshold (taken off each hit) and a percent (0..1) of the rest.</summary>
     public sealed class ItemResistance
     {
@@ -231,6 +243,108 @@ namespace Underrail.Campaign.Core
             if (IsEquippable) StaticEffects.On(Definition).Clear();
         }
 
+        // ----- Using it (the generic "use" capability running a usage job, as the mushroom wreath does) -----
+
+        public const string UseCapability = "genericUseJobItem";
+        public const string UsageJobProperty = "UsageJob";
+        /// <summary>The game item whose usage job new uses start as a copy of (animation, sounds, when it can be used).</summary>
+        public const string UseTemplate = @"luxury\unique\mushroomwreath";
+
+        /// <summary>What using the item does, or null when it has no such use (I:CS capability genericUseJobItem; the usage job
+        /// IJD0 in the definition's properties I:CP under "UsageJob").</summary>
+        public ItemUse Use
+        {
+            get
+            {
+                var job = UsageJob();
+                if (job == null || !Capabilities.Contains(UseCapability, StringComparer.OrdinalIgnoreCase)) return null;
+                var use = new ItemUse
+                {
+                    Title = job.GetVia("I") as string, Description = job.GetVia("T") as string, Animation = job.GetVia("G") as string,
+                    Milliseconds = Convert.ToInt32(job.GetVia("A")), ActionPoints = Convert.ToInt32(job.GetVia("P")), Consumed = (bool)job.GetVia("Y"),
+                    Script = job.GetVia("L") as string,
+                };
+                var jobObject = job.GetVia("J");
+                if (jobObject != null)
+                {
+                    if (Data.TagOf(Game, jobObject.GetType()) == "QDJJ") use.Jobs.AddRange(((IEnumerable)jobObject.Get("QDJJ:J")).Cast<object>());
+                    else use.Jobs.Add(jobObject);
+                }
+                if (job.GetVia("C") is object parameters)
+                    foreach (var prop in ((IEnumerable)parameters.Prop("Properties") ?? new object[0]).Cast<object>())
+                        use.Parameters[(string)prop.Prop("Name")] = prop.Prop("Value");
+                return use;
+            }
+            set
+            {
+                var caps = Data.Field(Definition.GetType(), "I:CS");
+                var capList = (IList)caps.GetValue(Definition);
+                if (value == null)
+                {
+                    if (capList != null)
+                        foreach (var c in capList.Cast<object>().Where(c => string.Equals(c.Get("CR:CFTN") as string, UseCapability, StringComparison.OrdinalIgnoreCase)).ToList()) capList.Remove(c);
+                    var props = PropertyList();
+                    foreach (var p in props.Cast<object>().Where(p => (string)p.Prop("Name") == UsageJobProperty).ToList()) props.Remove(p);
+                    return;
+                }
+                if (value.Jobs.Count > 0 && !string.IsNullOrEmpty(value.Script)) throw new ArgumentException("a use runs jobs or a script, not both");
+                if (capList == null) { capList = (IList)Activator.CreateInstance(caps.FieldType); caps.SetValue(Definition, capList); }
+                if (!Capabilities.Contains(UseCapability, StringComparer.OrdinalIgnoreCase)) capList.Add(ItemAbilities.Reference(Game, UseCapability));
+                var job = UsageJob();
+                if (job == null)
+                {
+                    var template = ItemDefinition.FromGame(Game, UseTemplate).UsageJob() ?? throw new InvalidOperationException($"the game's {UseTemplate} has no usage job to copy");
+                    job = Game.Clone(template, "IJD0");
+                    var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+                    prop.SetProp("Name", UsageJobProperty);
+                    prop.SetProp("Value", job);
+                    PropertyList().Add(prop);
+                }
+                job.SetVia("I", value.Title ?? "Using");
+                job.SetVia("T", value.Description ?? "");
+                if (!string.IsNullOrEmpty(value.Animation)) job.SetVia("G", value.Animation);
+                job.SetVia("A", value.Milliseconds);
+                job.SetVia("P", value.ActionPoints);
+                job.SetVia("Y", value.Consumed);
+                job.SetVia("L", string.IsNullOrEmpty(value.Script) ? null : value.Script);
+                object jobObject = null;
+                if (value.Jobs.Count == 1) jobObject = value.Jobs[0];
+                else if (value.Jobs.Count > 1)
+                {
+                    jobObject = Activator.CreateInstance(Game.TypeForTag("QDJJ"));
+                    var listField = Data.Field(jobObject.GetType(), "QDJJ:J");
+                    var list = (IList)Activator.CreateInstance(listField.FieldType);
+                    foreach (var j in value.Jobs) list.Add(j);
+                    listField.SetValue(jobObject, list);
+                }
+                job.SetVia("J", jobObject);
+                var parameters = Activator.CreateInstance(Game.TypeForTag("PC"));
+                var plist = (IList)parameters.Prop("Properties");
+                foreach (var kv in value.Parameters)
+                {
+                    var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+                    prop.SetProp("Name", kv.Key);
+                    prop.SetProp("Value", kv.Value);
+                    plist.Add(prop);
+                }
+                job.SetVia("C", parameters);
+            }
+        }
+
+        /// <summary>The names of the capabilities every item has (I:CS: a bolt's shot, ammo's reload, a consumable's use).</summary>
+        public List<string> Capabilities
+            => ((IEnumerable)Definition.Get("I:CS") ?? new object[0]).Cast<object>().Select(r => r.Get("CR:CFTN") as string).Where(n => n != null).ToList();
+
+        private IList PropertyList()
+        {
+            var pc = Definition.Get("I:CP");
+            if (pc == null) { pc = Activator.CreateInstance(Game.TypeForTag("PC")); Definition.Set("I:CP", pc); }
+            return (IList)pc.Prop("Properties");
+        }
+
+        private object UsageJob()
+            => PropertyList().Cast<object>().Where(p => (string)p.Prop("Name") == UsageJobProperty).Select(p => p.Prop("Value")).FirstOrDefault();
+
         // ----- Abilities it grants (EI:QC: capability references, CR:CFTN the name) -----
 
         /// <summary>The names of the abilities the item grants (a weapon's special attacks, a token's use...).</summary>
@@ -341,6 +455,10 @@ namespace Underrail.Campaign.Core
                 lines.Add($"armor: resistances {(r.Count == 0 ? "none" : string.Join(", ", r))}; penalty {(ArmorPenalty * 100).ToString("0.#", CultureInfo.InvariantCulture)}%; strength {ArmorStrength}");
             }
             foreach (var e in Effects) lines.Add("when equipped: " + e);
+            if (Use is ItemUse use)
+                lines.Add($"use: \"{use.Title}\" ({use.ActionPoints} AP, {use.Milliseconds / 1000.0:0.#} s{(use.Consumed ? ", used up" : "")}) → "
+                    + (use.Script != null ? $"script {use.Script}" + (use.Parameters.Count > 0 ? " (" + string.Join(", ", use.Parameters.Select(p => $"{p.Key} {p.Value}")) + ")" : "")
+                       : string.Join("; ", use.Jobs.Select(j => new TriggerLogic(Game).Describe(j)))));
             foreach (var a in Abilities) lines.Add("grants: " + (ItemAbilities.All(Game).TryGetValue(a, out var info) ? info.ToString() : a + " (unknown to the game)"));
             return lines;
         }

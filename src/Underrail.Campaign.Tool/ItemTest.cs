@@ -160,6 +160,19 @@ namespace Underrail.Campaign.Tool
                 && flamerBack.SpecialAttack == "incendiaryBlob" && flamerBack.SpreadAngle == 50,
                 $"a weapon granting the robots' flamethrower, firing the traps' incendiary blob, spread 50 degrees, saved and read back (attacks: {string.Join(", ", ItemDefinition.WeaponAttacks(game))})");
 
+            // Uses: the game's own (the mushroom wreath runs a named script); a radio that sets a variable and gives an item; a stim
+            // (the plugin's buff); a bike key (the plugin's mount: a borrowed look, fuel, effects while riding).
+            var wreath = ItemDefinition.FromGame(game, ItemDefinition.UseTemplate).Use;
+            Check(wreath != null && wreath.Title == "Untwining" && wreath.Script == "LIJUMW" && wreath.Consumed && wreath.ActionPoints == 10, "the game's use read: the mushroom wreath's Untwining (10 AP, used up, script LIJUMW)");
+            var radio = CampaignItems.Make(game, campaign, "radio", @"devices\compass", "Radio");
+            var logicJobs = new TriggerLogic(game);
+            radio.Use = new ItemUse { Title = "Calling", Description = "Call the outpost.", ActionPoints = 5, Milliseconds = 2000,
+                Jobs = { logicJobs.SetVariable("context.it_called", true), logicJobs.GiveItem(@"currency\sgscredits", 10) } };
+            CampaignItems.Save(game, campaign, "radio", radio);
+            var radioUse = ItemDefinition.Open(game, CampaignItems.File(campaign, "radio")).Use;
+            Check(radioUse != null && radioUse.Title == "Calling" && radioUse.Jobs.Count == 2 && radioUse.ActionPoints == 5 && radioUse.Milliseconds == 2000 && radioUse.Script == null,
+                "a radio whose use sets a variable and gives credits (two jobs in the game's job list), saved and read back: " + ItemDefinition.Open(game, CampaignItems.File(campaign, "radio")).Describe().Last());
+
             // The description.
             var json = Path.Combine(campaign, "items.json");
             string Build(string items, string more = "")
@@ -177,6 +190,30 @@ namespace Underrail.Campaign.Tool
                   ""resistances"": [ { ""type"": ""Mechanical"", ""threshold"": 5, ""percent"": 0.15 }, { ""type"": ""Heat"", ""threshold"": 2, ""percent"": 0.1 } ] }",
                 @", ""stores"": [ { ""name"": ""it_shop"", ""from"": ""cc_heidi"", ""shipments"": [ { ""name"": ""Stock"", ""items"": [ { ""item"": ""flamer"" }, { ""item"": ""Owl Goggles II"" } ] } ] } ]");
             var flamer = ok == null ? ItemDefinition.Open(game, CampaignItems.File(campaign, "flamer")) : null;
+            var uses = Build(@"{ ""id"": ""stim"", ""like"": ""Health Hypo"", ""name"": ""Swift Stim"",
+                  ""use"": { ""title"": ""Injecting"", ""ap"": 10, ""consumed"": true, ""buff"": { ""code"": ""swift"", ""name"": ""Swift"", ""minutes"": 10,
+                    ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.3 }, { ""effect"": ""MBAFE"", ""baseAbilityName"": ""Agility"", ""value"": 2 } ] } } },
+                { ""id"": ""fuel"", ""like"": ""Fusion Cell"", ""name"": ""Bike Fuel"" },
+                { ""id"": ""bike_key"", ""like"": ""devices\\compass"", ""name"": ""Bike Key"",
+                  ""use"": { ""title"": ""Riding"", ""ap"": 0, ""seconds"": 1, ""mount"": { ""code"": ""bike"", ""name"": ""Riding the Junk Bike"", ""look"": ""v_xpbl_aegispatroller_ags"",
+                    ""icon"": ""Sprint"", ""fuel"": ""fuel"", ""minutesPerFuel"": 30, ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.6 }, { ""effect"": ""MSFE1"", ""skillName"": ""Stealth"", ""value"": -50 } ] } } }");
+            var stimUse = uses != null ? null : ItemDefinition.Open(game, CampaignItems.File(campaign, "stim")).Use;
+            var keyUse = uses != null ? null : ItemDefinition.Open(game, CampaignItems.File(campaign, "bike_key")).Use;
+            Check(stimUse != null && stimUse.Script == CampaignScripts.Buff && (int)stimUse.Parameters[CampaignScripts.Minutes] == 10 && stimUse.Consumed
+                && StaticEffects.Words(stimUse.Parameters["effect1"]) == "Agility increased by 2"
+                && keyUse != null && keyUse.Script == CampaignScripts.Mount && (string)keyUse.Parameters[CampaignScripts.Look] == "v_xpbl_aegispatroller_ags"
+                && (string)keyUse.Parameters[CampaignScripts.Fuel] == "itemtest_fuel" && (int)keyUse.Parameters[CampaignScripts.MinutesPerFuel] == 30 && keyUse.Parameters.ContainsKey("effect1"),
+                "built from a description: a stim (buff: +30% speed, +2 Agility for 10 minutes, used up) and a bike key (mount: a jet ski rider's look, 30 minutes per fuel item, faster, louder)"
+                + (uses != null ? $" ({uses})" : ""));
+            if (keyUse != null)
+            {
+                // What the plugin will do with it, as far as it goes without a running game: the buff it makes.
+                var links = new ScriptLinks(game.Assembly, game.TypeForTag);
+                var rideEffects = keyUse.Parameters.Where(p => p.Key.StartsWith(CampaignScripts.EffectPrefix)).OrderBy(p => p.Key).Select(p => p.Value).ToList();
+                var buff = links.MakeBuff("bike", (string)keyUse.Parameters[CampaignScripts.Name], (string)keyUse.Parameters[CampaignScripts.Icon], rideEffects, "", 30);
+                var words = ((System.Collections.IEnumerable)links.StaticEffects.GetValue(buff, null)).Cast<object>().Select(StaticEffects.Words).ToList();
+                Check(words.SequenceEqual(new[] { "Movement speed increased by 60%", "Stealth decreased by 50" }), "the riding buff the plugin makes from it: " + string.Join("; ", words));
+            }
             Check(ok == null && flamer.Damage.Single().Type == "Heat" && flamer.BurstShots == 5 && flamer.Range == 6
                 && ItemDefinition.Open(game, CampaignItems.File(campaign, "goggles2")).Icon == ItemDefinition.FromGame(game, @"armor\nightvisiongoggles").Icon
                 && ItemDefinition.Open(game, CampaignItems.File(campaign, "goggles2")).Effects.Select(e => e.Words).SequenceEqual(new[] { "Night Vision", "Perception increased by 2" })
@@ -198,6 +235,9 @@ namespace Underrail.Campaign.Tool
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""resistances"": [] }", "items[0].resistances", "resistances on a weapon"),
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""abilities"": [ ""FlyLikeABird"" ] }", "items[0].abilities[0]", "an unknown ability"),
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""specialAttack"": ""laserShow"" }", "items[0]", "an unknown weapon attack"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""title"": ""Y"" } }", "items[0].use", "a use that does nothing"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""look"": ""unicorn"" } } }", "items[0].use.mount.look", "a look the game doesn't have"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""fuel"": ""Fusion Cell"" } } }", "items[0].use.mount.minutesPerFuel", "fuel without minutes"),
                 (@"{ ""id"": ""x"", ""like"": ""armor\\jkktacticalvest"", ""name"": ""X"", ""resistances"": [ { ""type"": ""Heat"", ""percent"": 2 } ] }", "items[0].resistances[0].percent", "a resistance above 100%"),
             })
             {

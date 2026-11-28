@@ -123,6 +123,43 @@ namespace Underrail.Campaign.Core
             return result;
         }
 
+        /// <summary>For types that serialize through methods (<c>info.AddValue("I", this.b())</c>; their loading constructor calls
+        /// <c>this.e(info.GetString("I"))</c>): the getter GetObjectData calls after the key's literal, and the setter the
+        /// deserialization constructor calls after it (the first one-argument method of the type).</summary>
+        public static (MethodInfo Getter, MethodInfo Setter) AccessorsForKey(Type type, string key)
+        {
+            const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            MethodInfo getter = null, setter = null;
+            var write = type.GetMethod("GetObjectData", all);
+            if (write != null)
+            {
+                var code = Read(write);
+                for (int i = 0; i < code.Count && getter == null; i++)
+                {
+                    if (code[i].OpCode != OpCodes.Ldstr || write.Module.ResolveString(code[i].Token) != key) continue;
+                    for (int j = i + 1; j < code.Count && j <= i + 4; j++)
+                        if ((code[j].OpCode == OpCodes.Call || code[j].OpCode == OpCodes.Callvirt) && write.Module.ResolveMethod(code[j].Token) is MethodInfo m
+                            && m.DeclaringType == type && m.GetParameters().Length == 0) { getter = m; break; }
+                }
+            }
+            var read = type.GetConstructor(all, null, new[] { typeof(System.Runtime.Serialization.SerializationInfo), typeof(System.Runtime.Serialization.StreamingContext) }, null);
+            if (read != null)
+            {
+                var code = Read(read);
+                for (int i = 0; i < code.Count && setter == null; i++)
+                {
+                    if (code[i].OpCode != OpCodes.Ldstr || read.Module.ResolveString(code[i].Token) != key) continue;
+                    for (int j = i + 1; j < code.Count && j <= i + 8; j++)
+                    {
+                        if (code[j].OpCode == OpCodes.Ldstr) break;
+                        if ((code[j].OpCode == OpCodes.Call || code[j].OpCode == OpCodes.Callvirt) && read.Module.ResolveMethod(code[j].Token) is MethodInfo m
+                            && m.DeclaringType == type && m.GetParameters().Length == 1) { setter = m; break; }
+                    }
+                }
+            }
+            return (getter, setter);
+        }
+
         /// <summary>The public property (declared on <paramref name="type"/> or a base) whose getter returns <paramref name="field"/>
         /// directly: a real name that survived obfuscation (WeaponSpeedModification), or null.</summary>
         public static PropertyInfo PropertyReading(Type type, FieldInfo field)

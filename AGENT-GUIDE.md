@@ -260,7 +260,11 @@ Variables are the game's: shared by every dialog and trigger, saved with the gam
 { "trade": true }                       open the NPC's store (it must be a merchant)   dialogs
 { "startDialog": "example\\guard", "with": "guard" }   a placed NPC of this zone starts talking   triggers
 { "travel": "ex_den", "waypoint": "from_tunnel" }  dialogs: takes the player; triggers: takes whoever entered
+{ "heal": 50 }                          heals whoever entered (or used the item)        triggers, item uses
+{ "setFaction": "hostile_faction", "of": "guard" }  a placed NPC of this zone joins a faction (ctool factions): a
+                                        hostile one makes it fight; without "of": whoever entered   triggers
 ```
+To turn an NPC hostile from a dialog: the dialog sets a variable, and a trigger with `"if"` on it runs `setFaction`. (Untried in the game.)
 
 ### items (new items)
 
@@ -300,7 +304,7 @@ Using an item (`"use"`): what happens when the player uses it from the inventory
          "icon": "Sprint", "fuel": "ex_fuel", "minutesPerFuel": 30,
          "effects": [ { "effect": "MMSE", "amount": 0.6 }, { "effect": "MSFE1", "skillName": "Stealth", "value": -50 } ] } }
 ```
-`do` takes the trigger jobs (set, startQuest, giveItem, travel, startDialog without "with"...). `buff`, `removeBuff` and `mount` are
+`do` takes the trigger jobs (set, startQuest, giveItem, travel, startDialog without "with", heal...). `buff`, `removeBuff` and `mount` are
 the campaign plugin's (players get it with the campaign): a buff is a status effect with the given effects; using the item
 again renews it (`"toggle": true`: switches it off). A mount changes the rider's look to a game body (`look`: the NPC
 studio's Look list; `power_suit` the Dreadnought, `v_xpbl_aegispatroller_ags` a jet ski rider), applies the effects while
@@ -361,8 +365,8 @@ verified in the game yet):
   the arrival waypoints outside every trigger rect.
 - **"Is this NPC dead?"**: there is no such condition. Give the NPC a worn unique item (the game doesn't let worn items be pickpocketed)
   and test `hasItem` where it matters; the player gets it only from the body.
-- **Making an NPC fight**: there's no action that turns an NPC hostile. The player can attack them; or put a `guarded`
-  area with the NPC's faction where the player must not go (a console), so stepping in starts the fight.
+- **Making an NPC fight**: a trigger's `setFaction` (with `of`) puts the NPC in a hostile faction (untried in the game);
+  or put a `guarded` area with the NPC's faction where the player must not go (a console), so stepping in starts the fight.
 - **Progress in the journal**: quests have no steps. To show progress, start and complete small quests for each step,
   or say it in dialogs.
 - **Endings**: one number variable (`ex_end`: 0 open, 1, 2, 3...) that every later dialog reads. Make sure no ending
@@ -384,7 +388,7 @@ verified in the game yet):
 
 - Logic is the game's building blocks above; no new kinds of behaviour, no new scripts. In particular: no condition on
   an NPC being alive, on what the player wears, or on an item being absent (`hasItem` only tests presence); no
-  action that turns an NPC hostile; no moving, adding or removing NPCs and objects during play (someone who "leaves" or
+  dialog action that turns an NPC hostile (use a trigger's `setFaction`); no moving, adding or removing NPCs and objects during play (someone who "leaves" or
   "comes back" in the story stays where they were placed: say it in dialogs); no timers; triggers and objects deal no
   damage (hazards such as gas are scenery and text).
 - New looks for NPCs and creatures: not yet (pick a game body). New floors, walls and objects: yes (ART-GUIDE.md).

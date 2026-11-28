@@ -606,12 +606,22 @@ namespace Underrail.Campaign.Core
             throw new BuildException(w, "a dialog action is one of: set/to, add/value, startQuest, completeQuest, failQuest, takeItem/count, giveItem/count, giveXp, trade, travel/waypoint");
         }
 
+        private List<string> _factions;
+
         private object TriggerJob(Dictionary<string, object> a, string w, Func<string, Guid?> npcIds)
         {
             if (a.ContainsKey("set"))
             {
                 var path = VarPath(Str(a, "set", w), w);
                 return a["to"] is bool b ? _jobs.SetVariable(path, b) : _jobs.SetVariable(path, Int(a, "to", w, 0));
+            }
+            if (a.ContainsKey("heal")) return _jobs.Heal(Int(a, "heal", w, 0) is int h && h > 0 ? h : throw new BuildException(w + ".heal", "an amount of health above 0"));
+            if (a.ContainsKey("setFaction"))
+            {
+                var faction = Str(a, "setFaction", w);
+                var known = _factions ?? (_factions = new Characters(_game).Factions());
+                if (!known.Contains(faction, StringComparer.OrdinalIgnoreCase)) throw new BuildException(w + ".setFaction", $"no faction '{faction}' (ctool factions lists them)");
+                return _jobs.SetFaction(known.First(f => string.Equals(f, faction, StringComparison.OrdinalIgnoreCase)), a.ContainsKey("of") ? npcIds(Str(a, "of", w)) : null);
             }
             if (a.ContainsKey("startQuest")) return _jobs.StartQuest(Str(a, "startQuest", w));
             if (a.ContainsKey("completeQuest")) return _jobs.CompleteQuest(Str(a, "completeQuest", w));
@@ -625,7 +635,7 @@ namespace Underrail.Campaign.Core
                 var npc = a.ContainsKey("with") ? npcIds(Str(a, "with", w)) : null;
                 return _jobs.StartDialog(Str(a, "startDialog", w), npc, npc == null ? Str(a, "speaker", w, _speaker) : null);
             }
-            throw new BuildException(w, "a trigger job is one of: set/to, startQuest, completeQuest, failQuest, giveItem/count, startDialog/with, travel/waypoint");
+            throw new BuildException(w, "a trigger job is one of: set/to, startQuest, completeQuest, failQuest, giveItem/count, startDialog/with, travel/waypoint, heal, setFaction/of");
         }
 
         // ================= Zones =================

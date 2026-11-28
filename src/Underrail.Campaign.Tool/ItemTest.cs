@@ -178,6 +178,15 @@ namespace Underrail.Campaign.Tool
             Check(radioUse != null && radioUse.Title == "Calling" && radioUse.Jobs.Count == 2 && radioUse.ActionPoints == 5 && radioUse.Milliseconds == 2000 && radioUse.Script == null,
                 "a radio whose use sets a variable and gives credits (two jobs in the game's job list), saved and read back: " + ItemDefinition.Open(game, CampaignItems.File(campaign, "radio")).Describe().Last());
 
+            // The game's heal and faction jobs: a medkit's use, a faction change described.
+            var medkit = CampaignItems.Make(game, campaign, "medkit", @"devices\compass", "Field Medkit");
+            medkit.Use = new ItemUse { Title = "Patching up", ActionPoints = 10, Consumed = true, Jobs = { logicJobs.Heal(40) } };
+            CampaignItems.Save(game, campaign, "medkit", medkit);
+            var medkitUse = ItemDefinition.Open(game, CampaignItems.File(campaign, "medkit")).Use;
+            var faction = logicJobs.SetFaction("hostile", Guid.NewGuid());
+            Check(medkitUse != null && logicJobs.Describe(medkitUse.Jobs.Single()) == "heal 40" && logicJobs.Describe(faction).Contains("faction to hostile"),
+                $"the game's jobs: {logicJobs.Describe(medkitUse?.Jobs.Single())}; {logicJobs.Describe(faction)}");
+
             // The description.
             var json = Path.Combine(campaign, "items.json");
             string Build(string items, string more = "")
@@ -241,6 +250,7 @@ namespace Underrail.Campaign.Tool
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""abilities"": [ ""FlyLikeABird"" ] }", "items[0].abilities[0]", "an unknown ability"),
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""specialAttack"": ""laserShow"" }", "items[0]", "an unknown weapon attack"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""title"": ""Y"" } }", "items[0].use", "a use that does nothing"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""do"": [ { ""setFaction"": ""pirates_of_nowhere"" } ] } }", "items[0].use.do[0].setFaction", "an unknown faction"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""look"": ""unicorn"" } } }", "items[0].use.mount.look", "a look the game doesn't have"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""fuel"": ""Fusion Cell"" } } }", "items[0].use.mount.minutesPerFuel", "fuel without minutes"),
                 (@"{ ""id"": ""x"", ""like"": ""armor\\jkktacticalvest"", ""name"": ""X"", ""resistances"": [ { ""type"": ""Heat"", ""percent"": 2 } ] }", "items[0].resistances[0].percent", "a resistance above 100%"),

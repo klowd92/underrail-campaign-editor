@@ -227,9 +227,11 @@ Start menu: **Underrail NPC Studio**. F1 has a tutorial.
 - **Package** (toolbar, also in the map editor): the same checks and zip as `ctool pack` (below).
 - Not yet: feats, a dialog test player.
 - **Quests** (toolbar, also in the dialog editor and the map editor): the campaign's quests, each a name, a journal heading,
-  a journal text and the experience it gives (classic and oddity). Saved as `data\Quests\quests.json` (one quest per line,
-  agents can write it too). The plugin adds them to the game's quest list when the game starts (a campaign quest named like
-  a game quest replaces it). Dialog actions and trigger jobs start, complete (gives the experience) and fail them; quest
+  a journal text and the experience it gives (classic and oddity). Saved as `content\quests.json`, UnderRailWorks' content-pack
+  format (`{ "quests": [ { "id", "group", "xp", "oddityXp", "text" } ] }`, one quest per line, agents can write it too), which
+  both the campaign plugin and UnderRailWorks read; campaigns from before keep `data\Quests\quests.json` until the next save.
+  The loader adds them to the game's quest list when the game starts (a campaign quest named like a game quest replaces it
+  under the plugin; UnderRailWorks keeps the game's, and the package check warns). Dialog actions and trigger jobs start, complete (gives the experience) and fail them; quest
   pickers list the campaign's quests first, then the game's 279. Progress within a quest: variables.
 
 ## Building a campaign from a description (AI agents)

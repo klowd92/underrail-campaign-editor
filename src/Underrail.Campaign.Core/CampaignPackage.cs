@@ -84,12 +84,20 @@ namespace Underrail.Campaign.Core
             }
 
             // Quests.
+            var questFile = CampaignQuests.SourceOf(_campaign) is string qf ? Rel(qf) : CampaignQuests.RelativeFile;
             try
             {
+                var gameQuests = CampaignQuests.GameQuests(_game);
                 foreach (var q in CampaignQuests.Load(_campaign))
-                    if (CampaignQuests.Problem(q) is string p) Add(Severity.Error, CampaignQuests.RelativeFile, p);
+                {
+                    if (CampaignQuests.Problem(q) is string p) Add(Severity.Error, questFile, p);
+                    else if (gameQuests.ContainsKey(q.Name))
+                        Add(Severity.Warning, questFile, $"quest {q.Name} has the name of one of the game's quests: the campaign plugin replaces the game's, UnderRailWorks keeps it and refuses this one");
+                }
+                if (CampaignQuests.SourceOf(_campaign) == CampaignQuests.LegacyFileOf(_campaign))
+                    Add(Severity.Warning, questFile, $"the old quest file: open the Quests window and save (or ctool build) to move them to {CampaignQuests.RelativeFile}, which UnderRailWorks reads too");
             }
-            catch (Exception ex) { Add(Severity.Error, CampaignQuests.RelativeFile, "can't be read: " + ex.Message); }
+            catch (Exception ex) { Add(Severity.Error, questFile, "can't be read: " + ex.Message); }
 
             // Zones: the zone check, and copies of the game's zones.
             var catalog = ZoneDocument.Catalog(_game, new[] { _campaign }.Concat(_requires));
@@ -187,7 +195,7 @@ namespace Underrail.Campaign.Core
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipPath)));
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
-                foreach (var f in Directory.GetFiles(Path.Combine(_campaign, "data"), "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                foreach (var f in CampaignFiles(_campaign))
                 {
                     var bytes = File.ReadAllBytes(f);
                     if (f.EndsWith(".udlg", StringComparison.OrdinalIgnoreCase)) bytes = Unpacked(bytes);
@@ -256,6 +264,21 @@ A fan-made campaign, made with the unofficial Underrail campaign tools. Not affi
 Stygian Software. Underrail and its content are © Stygian Software; this package holds no game files and needs your own
 copy of the game. Back up your saves. Use at your own risk.
 ";
+
+        /// <summary>What a campaign is made of, as the loaders read it: data\ (laid over the game's), content\ (content packs:
+        /// quests) and mod.json (UnderRailWorks' description of the campaign as a mod).</summary>
+        public static IEnumerable<string> CampaignFiles(string campaign)
+        {
+            var files = new List<string>();
+            foreach (var folder in new[] { "data", "content" })
+            {
+                var dir = Path.Combine(campaign, folder);
+                if (Directory.Exists(dir)) files.AddRange(Directory.GetFiles(dir, "*", SearchOption.AllDirectories));
+            }
+            var mod = Path.Combine(campaign, "mod.json");
+            if (File.Exists(mod)) files.Add(mod);
+            return files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
+        }
 
         // ----- Internals -----
 

@@ -29,6 +29,25 @@ namespace Underrail.Campaign.Tool
             var back = CampaignQuests.Load(campaign);
             Check(back.Count == 2 && back[0].Name == "test_findRing" && back[0].ClassicXp == 750 && back[0].OddityXp == 2 && back[0].Journal == quests[0].Journal
                 && back[1].Group == "Test campaign", "quest file saved and read back");
+            var written = File.ReadAllText(CampaignQuests.FileOf(campaign));
+            Check(CampaignQuests.FileOf(campaign).EndsWith(@"\content\quests.json") && written.TrimStart().StartsWith("{") && written.Contains("\"quests\": [")
+                && written.Contains("{\"id\": \"test_findRing\", \"group\": \"Test campaign\", \"xp\": 750, \"oddityXp\": 2, \"text\": "),
+                "written as an UnderRailWorks content pack (content\\quests.json: id, group, xp, oddityXp, text)");
+
+            // A campaign from before the content-pack format: its old file is read, and saving moves it.
+            var old = campaign + "_old";
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(CampaignQuests.LegacyFileOf(old)));
+            File.WriteAllText(CampaignQuests.LegacyFileOf(old), "[\r\n  {\"Name\": \"old_quest\", \"Group\": \"Old\", \"ClassicXp\": 50, \"OddityXp\": 1, \"Journal\": \"Do the old thing.\"}\r\n]\r\n");
+            var oldBack = CampaignQuests.Load(old);
+            Check(CampaignQuests.SourceOf(old) == CampaignQuests.LegacyFileOf(old) && oldBack.Count == 1 && oldBack[0].Name == "old_quest" && oldBack[0].ClassicXp == 50
+                && oldBack[0].OddityXp == 1 && oldBack[0].Journal == "Do the old thing.", "an old campaign's data\\Quests\\quests.json is read");
+            CampaignQuests.Save(old, oldBack);
+            Check(!File.Exists(CampaignQuests.LegacyFileOf(old)) && !Directory.Exists(Path.GetDirectoryName(CampaignQuests.LegacyFileOf(old)))
+                && CampaignQuests.SourceOf(old) == CampaignQuests.FileOf(old) && CampaignQuests.Load(old).Single().Name == "old_quest",
+                "saving moves it to content\\quests.json (the old file and its empty folder removed)");
+            Check(CampaignQuests.Parse("{ \"text\": { \"quests/x\": \"y\" } }").Count == 0, "a content pack without quests has none");
+            Directory.Delete(old, true);
 
             bool Refused(params Quest[] list) { try { CampaignQuests.Save(campaign + "_bad", list); return false; } catch (ArgumentException) { return true; } }
             Check(Refused(new Quest { Name = "two words", Journal = "x" }) && Refused(new Quest { Name = "noText" })

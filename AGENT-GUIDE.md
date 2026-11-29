@@ -309,6 +309,9 @@ the campaign plugin's (players get it with the campaign): a buff is a status eff
 again renews it (`"toggle": true`: switches it off). A mount changes the rider's look to a game body (`look`: the NPC
 studio's Look list; `power_suit` the Dreadnought, `v_xpbl_aegispatroller_ags` a jet ski rider), applies the effects while
 riding, uses up one `fuel` item per `minutesPerFuel` and gets off when the fuel runs out; using the key again gets off.
+A borrowed body has sprites only for some weapons (the jet ski rider: pistols, SMGs, assault rifles, shotguns, crossbows,
+knives, clubs, swords, spears; not heavy weapons, sniper rifles, sledgehammers): mounting with another weapon in hand is
+refused ("Put that weapon away to ride"); switching to one while riding draws the rider as nothing until switched back.
 `icon`: one of the game's named status icons (`Sprint`, `Status.DreadnoughtPiloting`) or an item (its icon); none: the item's.
 None of it has been tried in the game yet: say so.
 
@@ -317,7 +320,9 @@ creatures' (ThreadBotFlamethrowerAttack: a flame cone). A creature ability on a 
 (the campaign plugin): usable only while that weapon is in the active hand, with the weapon's AP cost and range, and for the
 flamethrower its damage (the first damage range). It is listed under "Gear", as the game's own item abilities. A flamethrower:
 `{ "id": "flamer", "like": "weapons\\xphw\\m60", "name": "Flamer", "damage": [ { "min": 25, "max": 40, "type": "Heat" } ],
-"actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ] }` plus its icon (below).
+"actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ], "ownAttacks": false }` plus its icon (below).
+`"ownAttacks": false` turns off the weapon's own attacks (the M60's Attack, Burst, Aimed Shot, which fire bullets) while it is
+in the active hand: only its abilities fire it. The flame leaves from the character's hands (the robots' attack), not a barrel.
 
 Random loot: `"loot": [ { "category": "Tech", "weight": 3, "levels": [1, 30] } ]` adds the item to the game's random loot of that
 category (`ctool names` lists them: Tech, Firearms, MedicalDrugs, Food...) for loot of those levels; weights are relative to

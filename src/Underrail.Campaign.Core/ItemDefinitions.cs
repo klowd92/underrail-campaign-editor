@@ -375,6 +375,20 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        /// <summary>A campaign flag in the definition's properties (true sets it, false removes it).</summary>
+        public void SetFlag(string name, bool on)
+        {
+            var props = PropertyList();
+            foreach (var p in props.Cast<object>().Where(p => (string)p.Prop("Name") == name).ToList()) props.Remove(p);
+            if (!on) return;
+            var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+            prop.SetProp("Name", name);
+            prop.SetProp("Value", true);
+            props.Add(prop);
+        }
+
+        public bool HasFlag(string name) => PropertyList().Cast<object>().Any(p => (string)p.Prop("Name") == name && p.Prop("Value") is bool b && b);
+
         /// <summary>The game's loot categories (the real enum ItemRange of the item range generator IRG).</summary>
         public static string[] LootCategories(GameRuntime game) => Enum.GetNames(Data.Field(game.TypeForTag("IRG"), "IRG:IR").FieldType);
 
@@ -502,6 +516,7 @@ namespace Underrail.Campaign.Core
                 lines.Add($"armor: resistances {(r.Count == 0 ? "none" : string.Join(", ", r))}; penalty {(ArmorPenalty * 100).ToString("0.#", CultureInfo.InvariantCulture)}%; strength {ArmorStrength}");
             }
             foreach (var e in Effects) lines.Add("when equipped: " + e);
+            if (HasFlag(CampaignScripts.OwnAttacksOff)) lines.Add("own attacks off: only the abilities it grants fire it");
             foreach (var l in Loot) lines.Add($"random loot: {l.Category}, weight {l.Weight}, levels {l.MinLevel}-{(l.MaxLevel == int.MaxValue ? "any" : l.MaxLevel.ToString())}");
             if (Use is ItemUse use)
                 lines.Add($"use: \"{use.Title}\" ({use.ActionPoints} AP, {use.Milliseconds / 1000.0:0.#} s{(use.Consumed ? ", used up" : "")}) → "

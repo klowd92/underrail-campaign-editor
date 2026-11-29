@@ -86,6 +86,7 @@ namespace Underrail.Campaign.Plugin
             {
                 var links = new Underrail.Campaign.Core.ScriptLinks(assembly, Game.Tag);
                 CampaignScriptHost.Install(links);
+                Log.LogInfo($"Campaign script links: messages through {links.ShowMessage.DeclaringType.Name}.{links.ShowMessage.Name}, active weapon {links.ActiveWeapon.DeclaringType.Name}.{links.ActiveWeapon.Name}");
                 Patch("named scripts", () => links.ScriptLookup, prefix: nameof(Patches.EnsureScripts));
                 Patch("status effect actions", () => links.StatusActions, prefix: nameof(Patches.RunStatusAction));
                 WeaponAbilities.Install(links, HarmonyInstance, Overlay, Game.Tag);

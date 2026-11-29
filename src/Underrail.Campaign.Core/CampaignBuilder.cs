@@ -128,7 +128,7 @@ namespace Underrail.Campaign.Core
         {
             Known(o, w, "id", "like", "name", "description", "icon", "level", "value", "weight", "stack", "damage", "actionPoints", "critChance", "critDamage",
                 "strength", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit",
-                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "loot", "notes");
+                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "loot", "ownAttacks", "notes");
             var id = Id(o, "id", w);
             var like = Item(Str(o, "like", w), w + ".like");
             ItemDefinition item;
@@ -203,6 +203,11 @@ namespace Underrail.Campaign.Core
             }
             catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
             if (o.ContainsKey("icon")) item.Icon = Icon(Str(o, "icon", w), id, w + ".icon");
+            if (o.ContainsKey("ownAttacks"))
+            {
+                if (!item.IsWeapon) throw new BuildException(w + ".ownAttacks", "ownAttacks is for weapons");
+                item.SetFlag(CampaignScripts.OwnAttacksOff, !Bool(o, "ownAttacks", w, true));
+            }
             if (o.ContainsKey("loot"))
             {
                 var loot = List(o, "loot", w).Select((l, k) =>
@@ -310,6 +315,7 @@ namespace Underrail.Campaign.Core
                             ?? throw new BuildException(mw + ".look", $"no body '{look}' (the NPC studio's Look list; ctool characters <name> shows a character's body: power_suit is the Dreadnought, v_xpbl_aegispatroller_ags a jet ski rider)");
                     }
                     use.Parameters[CampaignScripts.Look] = look;
+                    use.Parameters[CampaignScripts.LookSprites] = look.Length > 0 ? new CharacterBodies(_game).SpriteComplex(look) : "";
                     use.Parameters[CampaignScripts.Icon] = m.ContainsKey("icon") ? StatusIcon(Str(m, "icon", mw), mw + ".icon") : item.Icon;
                     use.Parameters[CampaignScripts.Description] = Str(m, "description", mw, "");
                     use.Parameters[CampaignScripts.Fuel] = m.ContainsKey("fuel") ? Item(Str(m, "fuel", mw), mw + ".fuel").Code : "";

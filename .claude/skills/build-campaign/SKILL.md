@@ -24,7 +24,7 @@ description: Build an Underrail campaign (zones connected by exits, NPCs, creatu
    |---|---|---|
    | a melee weapon (bat, pipe, axe) | `weapons\\steelcrowbar` (club), a sledgehammer, a knife, `xpbl` swords/spears | `damage`, `actionPoints`, `onHit` (`ctool hit-effects`) |
    | a gun | a game gun of that kind (`ctool items` pistol/smg/rifle...) | `damage`, `range`, `magazine`, `burstShots`, `precision` |
-   | a flamethrower | `weapons\\xphw\\m60` | Heat `damage`, `range` 5, `actionPoints` ~15, `"abilities": ["ThreadBotFlamethrowerAttack"]`, an icon for it in `"icons"` |
+   | a flamethrower | `weapons\\xphw\\m60` | Heat `damage`, `range` 5, `actionPoints` ~15, `"abilities": ["ThreadBotFlamethrowerAttack"]`, `"ownAttacks": false`, an icon for it in `"icons"` |
    | armor, a helmet, goggles, boots, a belt | the game piece of that slot (`armor\\...`) | `resistances`, `armorPenalty`, `strength`, `effects` |
    | gear with bonuses (night vision, +skills, speed) | any wearable | `effects` (`ctool effects <word>`: MBAFE attribute, MSFE1 skill, DE1 night vision, MMSE speed) |
    | a consumable (stim, drug, food) | `Health Hypo` / a food | `"use": { "consumed": true, "buff": {...} }` |

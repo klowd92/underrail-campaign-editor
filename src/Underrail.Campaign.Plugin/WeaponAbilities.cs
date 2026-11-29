@@ -108,7 +108,9 @@ namespace Underrail.Campaign.Plugin
         private static void OnlyFromActiveWeapon(object __instance, object __0, ref bool __result)
         {
             if (!_scanned) Scan();
-            if (!__result || __instance == null || !Bound.TryGetValue(__instance.GetType(), out var name)) return;
+            if (!__result || __instance == null) return;
+            if (_links.WeaponAttack.IsInstanceOfType(__instance)) { OwnAttacks(__instance, __0, ref __result); return; }
+            if (!Bound.TryGetValue(__instance.GetType(), out var name)) return;
             try
             {
                 var character = CharacterOfContext(__0);
@@ -116,6 +118,21 @@ namespace Underrail.Campaign.Plugin
                 if (GrantingWeapon(character, name, out var anyGrants) == null && anyGrants) __result = false;   // only the other hand's weapon has it
             }
             catch (Exception ex) { CampaignPlugin.Logger.LogError($"Weapon-bound {name}: {ex.GetBaseException().Message}"); }
+        }
+
+        /// <summary>A weapon whose own attacks are off (a flamer): its type's attacks (Attack, Burst, Aimed Shot) can't be used
+        /// while it is in the active hand; attacks it grants itself (EI:QC) can.</summary>
+        private static void OwnAttacks(object attack, object context, ref bool result)
+        {
+            try
+            {
+                var weapon = _links.ActiveWeaponOf(CharacterOfContext(context));
+                var definition = weapon?.GetType().GetProperty("Definition")?.GetValue(weapon, null);
+                if (definition == null || !_links.Flag(definition, CampaignScripts.OwnAttacksOff)) return;
+                var name = _links.TechnicalName.GetValue(attack, null) as string;
+                if (!_links.Grants(weapon, name)) result = false;
+            }
+            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Own attacks: {ex.GetBaseException().Message}"); }
         }
 
         private static void WeaponApCost(object __instance, object __0, ref int __result)

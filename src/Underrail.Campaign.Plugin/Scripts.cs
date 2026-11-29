@@ -63,7 +63,7 @@ namespace Underrail.Campaign.Plugin
                 {
                     case CampaignScripts.Buff: Buff(character, args); break;
                     case CampaignScripts.RemoveBuff: RemoveBuff(character, Text(args, CampaignScripts.Code)); break;
-                    case CampaignScripts.Mount: Mount(character, creature, args); break;
+                    case CampaignScripts.Mount: Mount(entity, character, creature, args); break;
                     case CampaignScripts.MountExpired: MountExpired(character, creature, args); break;
                     case CampaignScripts.MountRemoved: MountRemoved(character, creature, args); break;
                 }
@@ -123,7 +123,7 @@ namespace Underrail.Campaign.Plugin
         // ----- Mounts -----
 
         // The rider's state in the character's custom properties: "code|look before|item use's arguments are kept on the buff".
-        private static void Mount(object character, object creature, Dictionary<string, object> args)
+        private static void Mount(object entity, object character, object creature, Dictionary<string, object> args)
         {
             var code = Text(args, CampaignScripts.Code);
             // Riding (the buff is on), or still in the vehicle's look without it (the buff ended some other way): get off.
@@ -132,7 +132,16 @@ namespace Underrail.Campaign.Plugin
                 Dismount(character, creature, code);
                 return;
             }
-            if (!Refuel(character, args, out var message)) { CampaignPlugin.Logger.LogInfo(message); Say(character, message); return; }
+            // The borrowed body must have sprites for the weapon in hand, or the rider is drawn as nothing.
+            var sprites = Text(args, CampaignScripts.LookSprites);
+            var weaponLook = _links.ActiveWeaponLook(character);
+            if (sprites.Length > 0 && !HasSprites(sprites, weaponLook))
+            {
+                CampaignPlugin.Logger.LogInfo($"{code}: the look {sprites} has no sprites for the weapon look '{weaponLook}'");
+                _links.Say(entity, "Put that weapon away to ride");
+                return;
+            }
+            if (!Refuel(character, args, out var message)) { CampaignPlugin.Logger.LogInfo(message); _links.Say(entity, message); return; }
             Ride(character, creature, args);
         }
 
@@ -195,6 +204,13 @@ namespace Underrail.Campaign.Plugin
             var args = new Dictionary<string, object> { [CampaignScripts.Code] = code };
             for (int i = 0; i < RideFields.Length && i < parts.Length; i++) args[RideFields[i]] = parts[i];
             return args;
+        }
+
+        /// <summary>Whether a sprite folder (Locale\Creatures\&lt;sprites&gt;) has the idle frames for a weapon look (id_&lt;look&gt;; id).</summary>
+        private static bool HasSprites(string sprites, string weaponLook)
+        {
+            var asset = System.IO.Path.Combine(@"Locale\Creatures", sprites, weaponLook.Length > 0 ? "id_" + weaponLook : "id") + ".xnb";
+            return CampaignPlugin.Overlay.Find(asset) != null || System.IO.File.Exists(System.IO.Path.Combine(CampaignPlugin.Overlay.DataRoot, asset));
         }
 
         private static string RideKey(string buffCode) => CampaignScripts.MountState + ":" + buffCode;

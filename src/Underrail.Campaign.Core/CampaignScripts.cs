@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.Serialization;
 
 namespace Underrail.Campaign.Core
 {
@@ -36,7 +37,11 @@ namespace Underrail.Campaign.Core
 
         // Parameters (the usage job's property collection; effects as effect0, effect1, ...: game effect objects).
         public const string Name = "name", Code = "code", Icon = "icon", Minutes = "minutes", Description = "description", Toggle = "toggle",
-            EffectPrefix = "effect", Look = "look", Fuel = "fuel", MinutesPerFuel = "minutesPerFuel";
+            EffectPrefix = "effect", Look = "look", LookSprites = "lookSprites", Fuel = "fuel", MinutesPerFuel = "minutesPerFuel";
+
+        /// <summary>A weapon's definition property: its own attacks (Attack, Burst, Aimed Shot...) are off while it is in the active
+        /// hand; only the abilities it grants fire it (a flamer's flame).</summary>
+        public const string OwnAttacksOff = "CampaignOwnAttacksOff";
 
         /// <summary>Buff codes are prefixed so they never collide with the game's (food, "Dreadnought Piloting").</summary>
         public static string BuffCode(string code) => "campaign." + code;
@@ -186,6 +191,17 @@ namespace Underrail.Campaign.Core
                 .Where(m => m.ReturnType == Item && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(string) })), "the item factory (string) → item");
             ItemProperties = Il.FieldForKeyInHierarchy(tag("I"), "I:CP");
 
+            // Messages over a character's head: GMSN (text, colour, string, bool), shown by a static void (entity, message base).
+            var message = tag("GMSN");
+            Message = One(message.GetConstructors().Where(c => c.GetParameters().Length == 4 && c.GetParameters()[0].ParameterType == typeof(string) && c.GetParameters()[3].ParameterType == typeof(bool)),
+                "the message's constructor (string, colour, string, bool)");
+            ShowMessage = One(types.Where(t => t.IsAbstract && t.IsSealed).SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(m => m.ReturnType == typeof(void) && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType.IsInterface
+                    && m.GetParameters()[1].ParameterType.IsAssignableFrom(message) && m.GetParameters()[1].ParameterType != typeof(ISerializable)
+                    && m.GetParameters()[0].ParameterType.IsClass && m.GetParameters()[0].ParameterType.IsAssignableFrom(Creature.GetProperty("Entity")?.PropertyType ?? m.GetParameters()[0].ParameterType)),
+                "showing a message over an entity (entity, message)");
+            WeaponLook = Il.FieldForKeyInHierarchy(tag("WI"), "WI:WVM");
+
             // The game's serializer clones effects (Clone<T>, a real name).
             Clone = types.Single(t => t.GetMethod("DeserializeFromBinaryFileCompressed") != null).GetMethod("Clone");
         }
@@ -212,6 +228,33 @@ namespace Underrail.Campaign.Core
         public MethodInfo BagItems { get; }
         public MethodInfo BagRemove { get; }
         public MethodInfo Clone { get; }
+        public ConstructorInfo Message { get; }
+        public MethodInfo ShowMessage { get; }
+        public FieldInfo WeaponLook { get; }
+
+        /// <summary>A red message over an entity (as the game's "You're already piloting").</summary>
+        public void Say(object entity, string text)
+        {
+            if (entity == null || !ShowMessage.GetParameters()[0].ParameterType.IsInstanceOfType(entity)) return;
+            var colourType = Message.GetParameters()[1].ParameterType;
+            var red = colourType.GetProperty("Red", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null) ?? Activator.CreateInstance(colourType);
+            ShowMessage.Invoke(null, new[] { entity, Message.Invoke(new object[] { text, red, null, false }) });
+        }
+
+        /// <summary>The animation set ("p", "xphwmg"...; "" for none) of the weapon in the character's active hand.</summary>
+        public string ActiveWeaponLook(object character)
+        {
+            var weapon = ActiveWeaponOf(character);
+            var definition = weapon?.GetType().GetProperty("Definition")?.GetValue(weapon, null);
+            return definition != null && WeaponLook.DeclaringType.IsInstanceOfType(definition) ? WeaponLook.GetValue(definition) as string ?? "" : "";
+        }
+
+        /// <summary>Whether an item definition carries a campaign property set to true.</summary>
+        public bool Flag(object definition, string property)
+        {
+            var props = definition == null ? null : ItemProperties.GetValue(definition);
+            return props?.GetType().GetMethod("GetPropertyValue")?.Invoke(props, new object[] { property }) is bool b && b;
+        }
         public MethodInfo LootTable { get; }
         public ConstructorInfo LootEntry { get; }
         public ConstructorInfo LootGenerator { get; }

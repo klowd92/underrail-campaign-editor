@@ -88,7 +88,27 @@ Check (-not (Test-Path "$fresh\BepInEx.NET.Framework.Launcher.exe") -and -not (T
 $msg = Remove-AddedBepInEx $old
 Check ((Test-Path "$old\BepInEx.NET.Framework.Launcher.exe") -and $msg -match 'not installed by these tools') 'remove BepInEx: one the installer did not add is kept'
 
-# 7. No game.
+# 7. UnderRailWorks installed: the campaign becomes a Works mod in Mods\<id>; no BepInEx, loader or shortcut.
+$works = New-Game 'works'
+Set-Content "$works\underrail.exe.backup" 'the original'; Set-Content "$works\UnderRailWorks.dll" 'works'
+$id = Get-CampaignId (Join-Path $package "Campaigns\$campaign")
+$r = Run $works
+Check ($r.Code -eq 0 -and (Test-Path "$works\Mods\$id\data") -and (Test-Path "$works\Mods\$id\mod.json") -and (Test-Path "$works\Mods\$id\content\quests.json")) "Works: the campaign is the mod Mods\$id (data, content, mod.json)"
+Check (-not (Test-Path "$works\BepInEx") -and -not (Test-Path "$works\BepInEx.NET.Framework.Launcher.exe") -and -not (Test-Path "$works\Campaigns") -and -not (Test-Path "$works\Launch UnderRail (with campaigns).lnk")) 'Works: no BepInEx, campaign loader, Campaigns folder or shortcut'
+Check ($r.Out -match 'Mods screen' -and $r.Out -match "needs the campaign") 'Works: says to start the game as usual; warns about the required campaign'
+$streams = Get-Item "$works\Mods\$id\mod.json" -Stream * | Where-Object Stream -eq 'Zone.Identifier'
+Check (-not $streams) 'Works: copied files carry no "from the internet" mark'
+# A campaign zip made before campaigns had a mod.json: the installer writes a minimal one.
+$older = Join-Path $Scratch 'older-package'
+Copy-Item -Recurse $package $older
+Remove-Item (Join-Path $older "Campaigns\$campaign\mod.json")
+$out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $older 'install\install-campaign.ps1') -GameDir $works 2>&1 | Out-String
+$made = Get-Content -Raw "$works\Mods\$campaign\mod.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
+Check ($LASTEXITCODE -eq 0 -and $made.id -eq ($campaign -replace '[^A-Za-z0-9._-]', '') -and $made.works -eq '0.9' -and $made.version -eq '1.0.0') 'Works: an older zip without mod.json gets a minimal one'
+$r = Run $works @('-Remove')
+Check ($r.Code -eq 0 -and -not (Test-Path "$works\Mods\$id")) 'Works: -Remove deletes Mods\<id>'
+
+# 8. No game.
 $r = Run (Join-Path $Scratch 'package')
 Check ($r.Code -ne 0 -and $r.Out -match 'No underrail.exe') 'a folder without underrail.exe is refused'
 

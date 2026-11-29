@@ -84,6 +84,9 @@ namespace Underrail.Campaign.Core
             }
 
             // Quests.
+            // mod.json (UnderRailWorks): written when packaging if missing; one that's there must load.
+            foreach (var problem in CampaignManifest.Problems(_campaign)) Add(Severity.Error, CampaignManifest.FileName, problem);
+
             var questFile = CampaignQuests.SourceOf(_campaign) is string qf ? Rel(qf) : CampaignQuests.RelativeFile;
             try
             {
@@ -193,6 +196,7 @@ namespace Underrail.Campaign.Core
                 throw new FileNotFoundException("The bundled BepInEx is missing: reinstall the tools (tools\\install.ps1), or run tools\\get-bepinex.ps1 in a source copy.");
             if (File.Exists(zipPath)) File.Delete(zipPath);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipPath)));
+            CampaignManifest.Ensure(_campaign, _requires);     // the zip installs as an UnderRailWorks mod too
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
                 foreach (var f in CampaignFiles(_campaign))
@@ -248,6 +252,10 @@ Install
    No game file is changed. If the game isn't found: Install.cmd -GameDir ""D:\Games\Underrail"" (the folder with underrail.exe).
 {(_requires.Count == 0 ? "" : "   It needs these campaigns installed too: " + string.Join(", ", Requires) + ".\n")}3. Start the game with ""Launch UnderRail (with campaigns)"". Steam, GOG Galaxy and underrail.exe start it without campaigns.
    BepInEx\LogOutput.log lists what the loader found (""Patched ..."", ""Quest ..."", ""Loading ..."").
+
+With UnderRailWorks (github.com/Rhiyo/UnderRailWorks) installed in the game, Install.cmd puts the campaign in
+Mods\<its id> instead, as a Works mod: no BepInEx and no shortcut. Start the game as usual; the main menu's Mods screen
+lists the campaign. By hand: copy Campaigns\{Name} of this zip to the game's Mods folder.
 
 By hand instead: copy install\bepinex\* into the game folder (skip if BepInEx is there), set the line above in
 BepInEx\config\BepInEx.cfg, copy the Campaigns and BepInEx folders of this zip into the game folder, and start

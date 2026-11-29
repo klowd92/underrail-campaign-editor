@@ -39,6 +39,7 @@ Building a campaign from a description (AGENT-GUIDE.md):
   ctool factions                 faction ids
   ctool names                    skills, attributes, genders, facings, comparisons, loot categories the description accepts
   ctool pack <campaign folder> <out.zip> [--requires <folder>]...   package for players
+  ctool manifest <campaign folder> [--requires <folder>]...   write or complete its mod.json (UnderRailWorks loads it by it)
 
 The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool where` shows it. Paths are Windows paths.";
 
@@ -68,6 +69,16 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
                     case "sample":
                         SampleCampaign.Build(game, args[1]);
                         return 0;
+                    case "manifest":
+                    {
+                        // ctool manifest <campaign folder> [--requires <campaign folder>]...: writes or completes its mod.json
+                        // (UnderRailWorks loads the campaign as a mod by it); keys already there are kept.
+                        var requires = args.Select((a, i) => (a, i)).Where(x => x.a == "--requires" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList();
+                        var file = CampaignManifest.Ensure(args[1], requires);
+                        foreach (var p in CampaignManifest.Problems(args[1])) Console.WriteLine("ERROR mod.json: " + p);
+                        Console.WriteLine(System.IO.File.ReadAllText(file).TrimEnd());
+                        return CampaignManifest.Problems(args[1]).Count == 0 ? 0 : 1;
+                    }
                     case "render":
                         Render.Run(game, args.Skip(1).ToArray());
                         return 0;

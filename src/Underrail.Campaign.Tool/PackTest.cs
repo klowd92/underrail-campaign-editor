@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -37,6 +38,13 @@ namespace Underrail.Campaign.Tool
                 Check(names.Contains("INSTALL.txt") && names.Contains("BepInEx/plugins/UnderrailCampaign/Underrail.Campaign.Plugin.dll")
                     && names.Any(n => n.StartsWith($"Campaigns/{package.Name}/data/Maps/Locale/Static/qt_room.uz")) && !(head[24] == 0x1f && head[25] == 0x8b),
                     $"zip: {names.Count} files, campaign + plugin + INSTALL.txt, dialogs uncompressed");
+                string manifest;
+                using (var r = new StreamReader(z.GetEntry($"Campaigns/{package.Name}/mod.json").Open())) manifest = r.ReadToEnd();
+                var m = (Dictionary<string, object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(manifest);
+                Check((string)m["id"] == CampaignManifest.IdFrom(package.Name) && (string)m["name"] == package.Name && (string)m["version"] == "1.0.0"
+                    && (string)m["works"] == CampaignManifest.WorksVersion && ((object[])m["requires"]).Cast<string>().SequenceEqual(new[] { "Sample" })
+                    && names.Contains($"Campaigns/{package.Name}/content/quests.json"),
+                    "zip: mod.json for UnderRailWorks (id, name, version, works, requires Sample) and content\\quests.json");
                 string script;
                 using (var r = new StreamReader(z.GetEntry("install/install-campaign.ps1").Open())) script = r.ReadToEnd();
                 string requires;
@@ -48,6 +56,18 @@ namespace Underrail.Campaign.Tool
                     && names.Contains("install/bepinex/BepInEx/LICENSE-BepInEx.txt"),
                     "BepInEx bundled: launcher, core, LGPL license");
             }
+
+            // mod.json: an author's keys are kept, packaging again adds nothing twice; a broken one is an error.
+            var manifestFile = CampaignManifest.FileOf(campaign);
+            File.WriteAllText(manifestFile, File.ReadAllText(manifestFile).Replace("\"version\": \"1.0.0\"", "\"version\": \"2.3.1\"").Replace("\"requires\": [\"Sample\"]", "\"requires\": [\"Sample >= 1.0\"], \"homepage\": \"https://example.org\""));
+            CampaignManifest.Ensure(campaign, new[] { sampleCampaign });
+            var kept = CampaignManifest.Read(campaign);
+            Check((string)kept["version"] == "2.3.1" && (string)kept["homepage"] == "https://example.org" && ((object[])kept["requires"]).Cast<string>().SequenceEqual(new[] { "Sample >= 1.0" }),
+                "mod.json: the author's version and keys kept, a required campaign not added twice");
+            var goodManifest = File.ReadAllText(manifestFile);
+            File.WriteAllText(manifestFile, goodManifest.Replace($"\"id\": \"{CampaignManifest.IdFrom(package.Name)}\"", "\"id\": \"two words\""));
+            Check(package.Check().Any(i => i.Severity == Severity.Error && i.File == CampaignManifest.FileName && i.Message.Contains("two words")), "found: a mod.json id UnderRailWorks would refuse");
+            File.WriteAllText(manifestFile, goodManifest);
 
             // Seeded mistakes.
             var logic = new DialogLogic(game);

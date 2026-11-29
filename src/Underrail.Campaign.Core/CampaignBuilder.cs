@@ -116,6 +116,8 @@ namespace Underrail.Campaign.Core
                 }
             }
             for (int i = 0; i < zones.Count; i++) BuildZone(zones[i], $"zones[{i}]");
+            // mod.json: what UnderRailWorks loads the campaign by (name, version, the campaigns it needs); an author's keys stay.
+            CampaignManifest.Ensure(_campaign, _requires, spec.TryGetValue("notes", out var notes) ? notes as string : null);
             var issues = new CampaignPackage(_game, _campaign, _requires).Check();
             return issues;
         }

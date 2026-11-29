@@ -42,6 +42,14 @@ A campaign folder mirrors the game's data folder:
 
 ## Setup
 
+**With UnderRailWorks** ([github.com/Rhiyo/UnderRailWorks](https://github.com/Rhiyo/UnderRailWorks): the game on 64-bit
+.NET 10 with a mod framework) a campaign is a Works mod instead: `<game>\Mods\<id>`, with a `mod.json` beside its `data`
+folder, loaded without BepInEx and switched on and off in the main menu's Mods screen. The installers notice Works and do
+that (no BepInEx, campaign loader or shortcut; Sample goes to `Mods\Sample`); the tools find the original game Works keeps
+as `underrail.exe.backup`, and default to campaigns in `Mods`. `ctool pack` and `ctool build` write the `mod.json` (`ctool
+manifest <campaign>` on its own); quests are `content\quests.json` in Works' content-pack format, which both loaders read.
+Not yet under Works: the campaign scripts (items' buffs and mounts, weapon-bound abilities), so those items do nothing.
+
 Requires Windows and Underrail 1.3.x (Steam or GOG). The campaigns run under BepInEx 6 for .NET Framework (x86), the mod
 loader: the installer brings it (the official
 [6.0.0-pre.2](https://github.com/BepInEx/BepInEx/releases/tag/v6.0.0-pre.2) build, LGPL-2.1, pinned with its SHA-256 in
@@ -241,7 +249,7 @@ creatures, NPCs, waypoints, exits and triggers; NPCs with gear, dialogs, stores;
 actions; quests; stores) and runs `ctool build <campaign folder> <campaign.json>`, which makes everything with the editors'
 own code and ends with the package check. **AGENT-GUIDE.md** is the manual (format, commands, numbers, limits, testing);
 `examples/example-campaign.json` a complete small campaign (3 zones, a merchant with a quest, creatures, triggers, the way
-in from Sample's my_zone). Lookups: `ctool palette | preview | characters | items | stores | zones | dialogs | factions |
+in from Sample's ce_hideout). Lookups: `ctool palette | preview | characters | items | stores | zones | dialogs | factions |
 names`. Claude Code picks up the workflow from `.claude/skills/build-campaign`. `ctool build-test` builds the example and
 feeds broken descriptions.
 

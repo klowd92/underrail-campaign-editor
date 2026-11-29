@@ -38,6 +38,31 @@ function Find-UnderrailGame([string]$GameDir) {
     return $found
 }
 
+# UnderRailWorks is installed (its runtime, and the original game kept as underrail.exe.backup). Then a campaign is a Works mod
+# (Mods\<id>, by its mod.json) and BepInEx isn't used: its launcher would start underrail.exe, which is Works' launcher there.
+function Test-Works([string]$game) {
+    (Test-Path (Join-Path $game 'UnderRailWorks.dll')) -and (Test-Path (Join-Path $game 'underrail.exe.backup'))
+}
+
+# A campaign's UnderRailWorks mod id: its mod.json's "id", else the folder name.
+function Get-CampaignId([string]$campaign) {
+    $manifest = Join-Path $campaign 'mod.json'
+    if (Test-Path $manifest) {
+        try { $id = (Get-Content $manifest -Raw | ConvertFrom-Json).id; if ($id) { return [string]$id } } catch { }
+    }
+    return Split-Path -Leaf $campaign
+}
+
+# A minimal mod.json for a campaign packaged before campaigns had one (UnderRailWorks loads a mod folder by it).
+function Add-CampaignManifest([string]$campaign) {
+    $manifest = Join-Path $campaign 'mod.json'
+    if (Test-Path $manifest) { return }
+    $name = Split-Path -Leaf $campaign
+    $id = ($name -replace '[^A-Za-z0-9._-]', ''); if (-not $id) { $id = 'Campaign' }
+    $json = "{`r`n  ""id"": ""$id"",`r`n  ""name"": ""$name"",`r`n  ""version"": ""1.0.0"",`r`n  ""works"": ""0.9"",`r`n  ""description"": ""A campaign for UnderRail, made with the UnderRail campaign editor.""`r`n}`r`n"
+    [IO.File]::WriteAllText($manifest, $json, (New-Object Text.UTF8Encoding $false))
+}
+
 function Assert-GameClosed {
     if (Get-Process -Name 'BepInEx.NET.Framework.Launcher', 'underrail' -ErrorAction SilentlyContinue) { throw 'Underrail is running: close it first.' }
 }

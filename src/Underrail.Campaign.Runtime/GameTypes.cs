@@ -4,13 +4,13 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 
-namespace Underrail.Campaign.Plugin
+namespace Underrail.Campaign.Runtime
 {
     /// <summary>
     /// Finds game types and methods without obfuscated names, which change with every game build: by serialization tag
     /// and by signature. Every lookup must match exactly one member, or the patch that needs it is not applied.
     /// </summary>
-    internal sealed class GameTypes
+    public sealed class GameTypes
     {
         private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 

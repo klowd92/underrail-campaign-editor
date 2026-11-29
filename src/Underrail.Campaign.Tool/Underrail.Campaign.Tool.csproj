@@ -14,6 +14,8 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <ProjectReference Include="..\Underrail.Campaign.Core\Underrail.Campaign.Core.csproj" />
+    <!-- works-test only: Harmony as the CampaignRuntime mod uses it under UnderRailWorks (its .NET Framework build). -->
+    <PackageReference Include="Lib.Harmony" Version="2.4.3" />
   </ItemGroup>
 
   <ItemGroup>

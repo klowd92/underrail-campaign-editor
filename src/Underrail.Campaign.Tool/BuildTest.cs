@@ -17,6 +17,8 @@ namespace Underrail.Campaign.Tool
             var issues = new CampaignBuilder(game, campaign, new[] { sample }, s => { }).Build(CampaignBuilder.Load(example));
             foreach (var i in issues) Console.WriteLine("     " + i);
             Check(!issues.Any(i => i.Severity != Severity.Info), "the example builds with no errors or warnings");
+            Check(CampaignManifest.NeedsRuntime(campaign) && CampaignManifest.Read(campaign).TryGetValue("requires", out var req) && ((object[])req).Contains(CampaignManifest.RuntimeMod),
+                "the example's stim (a buff) uses a campaign script: its mod.json requires " + CampaignManifest.RuntimeMod);
 
             var catalog = ZoneDocument.Catalog(game, new[] { campaign, sample });
             var own = catalog.Where(z => z.Source == "Example").Select(z => z.Name).ToList();

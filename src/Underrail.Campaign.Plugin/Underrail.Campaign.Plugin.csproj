@@ -26,6 +26,8 @@
     <Compile Include="..\Underrail.Campaign.Core\Il.cs" Link="Shared\Il.cs" />
     <Compile Include="..\Underrail.Campaign.Core\CampaignScripts.cs" Link="Shared\CampaignScripts.cs" />
     <Compile Include="..\Underrail.Campaign.Core\QuestFiles.cs" Link="Shared\QuestFiles.cs" />
+    <!-- The campaign runtime (scripts, weapon-bound abilities, icons, loot), shared with the UnderRailWorks mod. -->
+    <Compile Include="..\Underrail.Campaign.Runtime\*.cs" Link="Runtime\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

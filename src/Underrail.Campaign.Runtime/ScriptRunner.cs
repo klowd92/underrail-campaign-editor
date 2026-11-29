@@ -3,52 +3,23 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Linq.Expressions;
 using System.Reflection;
 using Underrail.Campaign.Core;
 
-namespace Underrail.Campaign.Plugin
+namespace Underrail.Campaign.Runtime
 {
     /// <summary>
-    /// The campaign scripts (<see cref="CampaignScripts"/>): added to the game's named-script table before its first lookup, as
-    /// delegates of the game's own type that call <see cref="Run"/>. Items' uses, XJL jobs and status effects' actions run them.
+    /// The campaign scripts (<see cref="CampaignScripts"/>): what each does. The loader puts their names in the game's named-script
+    /// table (the plugin by itself, UnderRailWorks through its Scripts API) and calls <see cref="Run"/>; items' uses, XJL jobs and
+    /// status effects' jobs run them, and status effects' actions named Campaign.* come through <see cref="RunStatusAction"/>.
     /// Every link into the game's code is in <see cref="ScriptLinks"/> (shared with the tools' bindings check).
     /// </summary>
-    internal static class CampaignScriptHost
+    public static class ScriptRunner
     {
         private static ScriptLinks _links;
-        private static bool _registered;
+        private static ICampaignHost Host;
 
-        public static void Install(ScriptLinks links) => _links = links;
-
-        /// <summary>Before the game's first named-script lookup: let the game fill its table (a lookup of a name it doesn't
-        /// have), then add the campaign scripts.</summary>
-        internal static void EnsureScripts(MethodBase __originalMethod)
-        {
-            if (_registered || _links == null) return;
-            _registered = true;
-            try
-            {
-                __originalMethod.Invoke(null, new object[] { CampaignScripts.Prefix + "init" });
-                var table = (IDictionary)_links.ScriptTable.GetValue(null);
-                foreach (var name in CampaignScripts.All) table[name] = MakeDelegate(name);
-                CampaignPlugin.Logger.LogInfo($"Campaign scripts: {string.Join(", ", CampaignScripts.All)}");
-            }
-            catch (Exception ex)
-            {
-                CampaignPlugin.Logger.LogError($"Could not add the campaign scripts: {ex.GetBaseException()}");
-            }
-        }
-
-        /// <summary>A delegate of the game's script type: (a, b, args) → Run(a, b, args, name).</summary>
-        private static Delegate MakeDelegate(string name)
-        {
-            var invoke = _links.ScriptDelegate.GetMethod("Invoke");
-            var ps = invoke.GetParameters().Select(p => Expression.Parameter(p.ParameterType, p.Name)).ToArray();
-            var body = Expression.Call(typeof(CampaignScriptHost).GetMethod(nameof(Run), BindingFlags.Static | BindingFlags.Public),
-                Expression.Convert(ps[0], typeof(object)), Expression.Convert(ps[1], typeof(object)), ps[2], Expression.Constant(name));
-            return Expression.Lambda(_links.ScriptDelegate, body, ps).Compile();
-        }
+        public static void Install(ScriptLinks links, ICampaignHost host) { _links = links; Host = host; }
 
         public static void Run(object a, object b, Dictionary<string, object> args, string name)
         {
@@ -58,7 +29,7 @@ namespace Underrail.Campaign.Plugin
                 var entity = new[] { b, a }.FirstOrDefault(IsPlayer) ?? new[] { b, a }.FirstOrDefault(e => _links.CharacterOf(_links.CreatureOf(e)) != null);
                 var creature = _links.CreatureOf(entity);
                 var character = _links.CharacterOf(creature);
-                if (character == null) { CampaignPlugin.Logger.LogWarning($"{name}: no character to act on"); return; }
+                if (character == null) { Host.Warn($"{name}: no character to act on"); return; }
                 switch (name)
                 {
                     case CampaignScripts.Buff: Buff(character, args); break;
@@ -70,7 +41,7 @@ namespace Underrail.Campaign.Plugin
             }
             catch (Exception ex)
             {
-                CampaignPlugin.Logger.LogError($"{name} failed: {ex.GetBaseException()}");
+                Host.Error($"{name} failed: {ex.GetBaseException()}");
             }
         }
 
@@ -80,18 +51,18 @@ namespace Underrail.Campaign.Plugin
             try
             {
                 var character = _links.CharacterOf(creature);
-                if (character == null) { CampaignPlugin.Logger.LogWarning($"{name}: no character to act on"); return; }
+                if (character == null) { Host.Warn($"{name}: no character to act on"); return; }
                 var args = new Dictionary<string, object> { ["StatusEffect"] = statusEffect };
                 switch (name)
                 {
                     case CampaignScripts.MountExpired: MountExpired(character, creature, args); break;
                     case CampaignScripts.MountRemoved: MountRemoved(character, creature, args); break;
-                    default: CampaignPlugin.Logger.LogWarning($"{name}: not a status effect action"); break;
+                    default: Host.Warn($"{name}: not a status effect action"); break;
                 }
             }
             catch (Exception ex)
             {
-                CampaignPlugin.Logger.LogError($"{name} failed: {ex.GetBaseException()}");
+                Host.Error($"{name} failed: {ex.GetBaseException()}");
             }
         }
 
@@ -107,12 +78,12 @@ namespace Underrail.Campaign.Plugin
             if (existing.Count > 0)
             {
                 foreach (var e in existing) _links.RemoveStatus(character, e);
-                if (Flag(args, CampaignScripts.Toggle)) { CampaignPlugin.Logger.LogInfo($"Buff {code} off"); return; }
+                if (Flag(args, CampaignScripts.Toggle)) { Host.Info($"Buff {code} off"); return; }
             }
             var buff = _links.MakeBuff(code, Text(args, CampaignScripts.Name), Text(args, CampaignScripts.Icon), Effects(args), Text(args, CampaignScripts.Description),
                 Number(args, CampaignScripts.Minutes));
             _links.AddBuff(character, buff);
-            CampaignPlugin.Logger.LogInfo($"Buff {code} on ({Number(args, CampaignScripts.Minutes)} min)");
+            Host.Info($"Buff {code} on ({Number(args, CampaignScripts.Minutes)} min)");
         }
 
         private static void RemoveBuff(object character, string code)
@@ -137,11 +108,11 @@ namespace Underrail.Campaign.Plugin
             var weaponLook = _links.ActiveWeaponLook(character);
             if (sprites.Length > 0 && !HasSprites(sprites, weaponLook))
             {
-                CampaignPlugin.Logger.LogInfo($"{code}: the look {sprites} has no sprites for the weapon look '{weaponLook}'");
+                Host.Info($"{code}: the look {sprites} has no sprites for the weapon look '{weaponLook}'");
                 _links.Say(entity, "Put that weapon away to ride");
                 return;
             }
-            if (!Refuel(character, args, out var message)) { CampaignPlugin.Logger.LogInfo(message); _links.Say(entity, message); return; }
+            if (!Refuel(character, args, out var message)) { Host.Info(message); _links.Say(entity, message); return; }
             Ride(character, creature, args);
         }
 
@@ -153,8 +124,8 @@ namespace Underrail.Campaign.Plugin
             var ride = buffCode == null ? null : Get(_links.CustomPropertiesOf(character), RideKey(buffCode)) as string;
             if (ride == null) { RestoreLook(character, creature); return; }
             var rideArgs = Unpack(buffCode.Substring("campaign.".Length), ride);
-            if (!Refuel(character, rideArgs, out var message)) { CampaignPlugin.Logger.LogInfo($"{message}: off {rideArgs[CampaignScripts.Code]}"); Say(character, message); RestoreLook(character, creature); return; }
-            CampaignPlugin.Logger.LogInfo($"Refuelled {rideArgs[CampaignScripts.Code]}");
+            if (!Refuel(character, rideArgs, out var message)) { Host.Info($"{message}: off {rideArgs[CampaignScripts.Code]}"); Say(character, message); RestoreLook(character, creature); return; }
+            Host.Info($"Refuelled {rideArgs[CampaignScripts.Code]}");
             var effects = ((IEnumerable)_links.StaticEffects.GetValue(buff, null)).Cast<object>().ToList();
             for (int i = 0; i < effects.Count; i++) rideArgs[CampaignScripts.EffectPrefix + i] = effects[i];
             Ride(character, creature, rideArgs);
@@ -173,7 +144,7 @@ namespace Underrail.Campaign.Plugin
         {
             foreach (var e in _links.Buffs(character, code)) _links.RemoveStatus(character, e);
             RestoreLook(character, creature);
-            CampaignPlugin.Logger.LogInfo($"Dismounted {code}");
+            Host.Info($"Dismounted {code}");
         }
 
         private static void Ride(object character, object creature, Dictionary<string, object> args)
@@ -192,7 +163,7 @@ namespace Underrail.Campaign.Plugin
             // the character's custom properties go into the save.
             Set(_links.CustomPropertiesOf(character), RideKey(CampaignScripts.BuffCode(code)), Pack(args));
             _links.AddBuff(character, buff);
-            CampaignPlugin.Logger.LogInfo($"Riding {code}{(minutes > 0 ? $" ({minutes} min of fuel)" : "")}");
+            Host.Info($"Riding {code}{(minutes > 0 ? $" ({minutes} min of fuel)" : "")}");
         }
 
         private static readonly string[] RideFields = { CampaignScripts.Look, CampaignScripts.Fuel, CampaignScripts.MinutesPerFuel, CampaignScripts.Name, CampaignScripts.Icon, CampaignScripts.Description };
@@ -210,7 +181,7 @@ namespace Underrail.Campaign.Plugin
         private static bool HasSprites(string sprites, string weaponLook)
         {
             var asset = System.IO.Path.Combine(@"Locale\Creatures", sprites, weaponLook.Length > 0 ? "id_" + weaponLook : "id") + ".xnb";
-            return CampaignPlugin.Overlay.Find(asset) != null || System.IO.File.Exists(System.IO.Path.Combine(CampaignPlugin.Overlay.DataRoot, asset));
+            return Host.FindData(asset) != null || System.IO.File.Exists(System.IO.Path.Combine(Host.GameData, asset));
         }
 
         private static string RideKey(string buffCode) => CampaignScripts.MountState + ":" + buffCode;

@@ -23,6 +23,11 @@ net40 x86, SHA-256); `tools/get-bepinex.ps1` puts it in `out\bepinex`: the plugi
 the binaries). Everything targets .NET Framework 4.8 x86
 on purpose: the tools load the game's own code (a 32-bit .NET Framework program on XNA 4.0) and use it.
 
+The campaign runtime (scripts, weapon-bound abilities, campaign icons and loot) is `src/Underrail.Campaign.Runtime`: shared
+source compiled into the BepInEx plugin and into the UnderRailWorks mod `src/Underrail.Campaign.Works` (CampaignRuntime; not
+in the solution, built with `-p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>`, AnyCPU: it runs in Works' 64-bit
+game). Each loader implements `ICampaignHost` (log, campaign folders, the game's code).
+
 ## Rules
 
 - Never hard-code obfuscated names (`c1a`, `bmz.y3`); they change every game build. Use serialization tags (`TypeForTag("Z")`),
@@ -59,6 +64,7 @@ Each takes a scratch folder (created, wiped); `<Sample>` is `<game>\Campaigns\Sa
 | `ctool pack-test <dir> <Sample>` | packaging: required campaigns, each seeded mistake found, the zip (with Install.cmd, the scripts, BepInEx) |
 | `tools/setup-test.ps1 <dir>.zip <Windows temp dir>` | the installers on fake game folders (after pack-test; 32/64-bit PowerShell both fine): BepInEx added or kept (either layout), BepInEx.cfg entrypoint set/backed up/added, the launcher made large-address-aware, shortcuts (Start menu redirected), -Remove, removing only what was added |
 | `ctool build-test <dir> <examples\example-campaign.json> <Sample>` | the campaign builder: the example builds; broken descriptions are refused at the right spot |
+| `ctool works-test <Works folder> <CampaignRuntime.dll>` | the CampaignRuntime mod (src/Underrail.Campaign.Works) on UnderRailWorks' real build, over the game's code without running it: its Load, the campaign scripts in the game's own script table, Buff / toggle / RemoveBuff / Mount / dismount on an NPC in a scratch zone. The Works folder: UnderRailWorks.dll and FNA.dll (Works' dist/UnderRailWorks), copied to a Windows folder (.NET Framework won't load from \\wsl.localhost) |
 
 Helpers: `ctool check <campaign> [zone...] [--requires <folder>]` (zone check), `ctool cells <zone.uz> [<layer.uzl>] [--story] [--save <save>] [--tile x,y] [--from x,y|waypoint]` (free tiles as text;
 the game's story layers, a save's own copy, one tile explained, paths), `ctool tree

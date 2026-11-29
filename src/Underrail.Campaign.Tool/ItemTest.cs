@@ -261,6 +261,8 @@ namespace Underrail.Campaign.Tool
                 var error = Build(spec);
                 Check(error != null && error.StartsWith(where), $"refused {what}: {error}");
             }
+            // Its items use campaign scripts (the stim's buff, the bike's mount): under UnderRailWorks it needs CampaignRuntime.
+            Check(CampaignManifest.NeedsRuntime(campaign), "items with campaign scripts: mod.json will require " + CampaignManifest.RuntimeMod);
         }
     }
 }

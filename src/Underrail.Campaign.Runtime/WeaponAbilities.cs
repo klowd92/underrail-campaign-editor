@@ -7,7 +7,7 @@ using System.Reflection;
 using HarmonyLib;
 using Underrail.Campaign.Core;
 
-namespace Underrail.Campaign.Plugin
+namespace Underrail.Campaign.Runtime
 {
     /// <summary>
     /// Creature abilities on campaign weapons (the robots' Flamethrower on a flamer), made to behave as weapon attacks: usable only
@@ -15,22 +15,22 @@ namespace Underrail.Campaign.Plugin
     /// damage. Only abilities campaign weapons grant (their definitions' EI:QC) are patched, and only a character whose weapon
     /// grants one is affected: the robots keep their own.
     /// </summary>
-    internal static class WeaponAbilities
+    public static class WeaponAbilities
     {
         private static ScriptLinks _links;
         private static readonly Dictionary<Type, string> Bound = new Dictionary<Type, string>();
         private const string Flamethrower = "ThreadBotFlamethrowerAttack";
 
         private static Harmony _harmony;
-        private static Overlay _overlay;
+        private static ICampaignHost Host;
         private static Func<string, Type> _tag;
         private static bool _scanned;
 
         /// <summary>At start-up only the shared usable-check is patched; the campaign weapons are read (the game's serializer is
         /// ready by then) and their abilities' AP cost, range and damage patched on its first call.</summary>
-        public static void Install(ScriptLinks links, Harmony harmony, Overlay overlay, Func<string, Type> tag)
+        public static void Install(ScriptLinks links, Harmony harmony, ICampaignHost host)
         {
-            _links = links; _harmony = harmony; _overlay = overlay; _tag = tag;
+            _links = links; _harmony = harmony; Host = host; _tag = host.Game.Tag;
             Patch(harmony, "weapon-bound abilities: usable from the active hand", links.Usable, nameof(OnlyFromActiveWeapon));
         }
 
@@ -39,7 +39,7 @@ namespace Underrail.Campaign.Plugin
             _scanned = true;
             try
             {
-                foreach (var name in CampaignWeaponAbilities(_overlay, _tag))
+                foreach (var name in CampaignWeaponAbilities(Host.Campaigns, _tag))
                 {
                     if (!_links.CapabilityNames.TryGetValue(name, out var type) || _links.WeaponAttack.IsAssignableFrom(type)) continue;   // the game's weapon attacks already behave
                     Bound[type] = name;
@@ -50,9 +50,9 @@ namespace Underrail.Campaign.Plugin
                     if (_links.OverrideOf(kv.Key, _links.Range) is MethodInfo range) Patch(_harmony, $"weapon-bound {kv.Value}: range", range, nameof(WeaponRange));
                 }
                 if (Bound.ContainsValue(Flamethrower)) Patch(_harmony, "weapon-bound Flamethrower: damage", _links.FlameHitConstructor, nameof(FlameDamage));
-                CampaignPlugin.Logger.LogInfo($"Weapon-bound abilities: {(Bound.Count == 0 ? "none" : string.Join(", ", Bound.Values))}");
+                Host.Info($"Weapon-bound abilities: {(Bound.Count == 0 ? "none" : string.Join(", ", Bound.Values))}");
             }
-            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Could not set up weapon-bound abilities: {ex.GetBaseException()}"); }
+            catch (Exception ex) { Host.Error($"Could not set up weapon-bound abilities: {ex.GetBaseException()}"); }
         }
 
         private static void Patch(Harmony harmony, string what, MethodBase target, string postfix)
@@ -60,17 +60,17 @@ namespace Underrail.Campaign.Plugin
             try
             {
                 harmony.Patch(target, postfix: new HarmonyMethod(typeof(WeaponAbilities).GetMethod(postfix, BindingFlags.Static | BindingFlags.NonPublic)));
-                CampaignPlugin.Logger.LogInfo($"Patched {what}: {target.DeclaringType.Name}.{target.Name}");
+                Host.Info($"Patched {what}: {target.DeclaringType.Name}.{target.Name}");
             }
-            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Could not patch {what}: {ex.GetBaseException().Message}"); }
+            catch (Exception ex) { Host.Error($"Could not patch {what}: {ex.GetBaseException().Message}"); }
         }
 
         /// <summary>The abilities campaign weapons grant: every campaign's data\Rules\Items\**\*.item read as the game reads them.</summary>
-        private static HashSet<string> CampaignWeaponAbilities(Overlay overlay, Func<string, Type> tag)
+        private static HashSet<string> CampaignWeaponAbilities(IReadOnlyList<string> campaigns, Func<string, Type> tag)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var weapon = tag("WI");
-            foreach (var campaign in overlay.Campaigns)
+            foreach (var campaign in campaigns)
             {
                 var folder = Path.Combine(campaign, @"data\Rules\Items");
                 if (!Directory.Exists(folder)) continue;
@@ -78,12 +78,12 @@ namespace Underrail.Campaign.Plugin
                 {
                     try
                     {
-                        var definition = CampaignPlugin.Game.Read(file, tag("I"));
+                        var definition = Host.Game.Read(file, tag("I"));
                         if (!weapon.IsInstanceOfType(definition)) continue;
                         foreach (var r in ((IEnumerable)_links.AbilitiesOf.GetValue(definition) ?? new object[0]).Cast<object>())
                             if (r.GetType().GetProperty("CapabilityFullTypeName")?.GetValue(r, null) is string n) names.Add(n);
                     }
-                    catch (Exception ex) { CampaignPlugin.Logger.LogWarning($"Could not read {file}: {ex.GetBaseException().Message}"); }
+                    catch (Exception ex) { Host.Warn($"Could not read {file}: {ex.GetBaseException().Message}"); }
                 }
             }
             return names;
@@ -117,7 +117,7 @@ namespace Underrail.Campaign.Plugin
                 if (character == null) return;
                 if (GrantingWeapon(character, name, out var anyGrants) == null && anyGrants) __result = false;   // only the other hand's weapon has it
             }
-            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Weapon-bound {name}: {ex.GetBaseException().Message}"); }
+            catch (Exception ex) { Host.Error($"Weapon-bound {name}: {ex.GetBaseException().Message}"); }
         }
 
         /// <summary>A weapon whose own attacks are off (a flamer): its type's attacks (Attack, Burst, Aimed Shot) can't be used
@@ -132,7 +132,7 @@ namespace Underrail.Campaign.Plugin
                 var name = _links.TechnicalName.GetValue(attack, null) as string;
                 if (!_links.Grants(weapon, name)) result = false;
             }
-            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Own attacks: {ex.GetBaseException().Message}"); }
+            catch (Exception ex) { Host.Error($"Own attacks: {ex.GetBaseException().Message}"); }
         }
 
         private static void WeaponApCost(object __instance, object __0, ref int __result)
@@ -158,7 +158,7 @@ namespace Underrail.Campaign.Plugin
                 var damage = weapon == null ? null : _links.WeaponNumbers(weapon).Damage;
                 if (damage != null) _links.FlameDamage.SetValue(__instance, damage);
             }
-            catch (Exception ex) { CampaignPlugin.Logger.LogError($"Weapon-bound Flamethrower damage: {ex.GetBaseException().Message}"); }
+            catch (Exception ex) { Host.Error($"Weapon-bound Flamethrower damage: {ex.GetBaseException().Message}"); }
         }
     }
 }

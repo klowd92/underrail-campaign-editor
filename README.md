@@ -48,7 +48,13 @@ folder, loaded without BepInEx and switched on and off in the main menu's Mods s
 that (no BepInEx, campaign loader or shortcut; Sample goes to `Mods\Sample`); the tools find the original game Works keeps
 as `underrail.exe.backup`, and default to campaigns in `Mods`. `ctool pack` and `ctool build` write the `mod.json` (`ctool
 manifest <campaign>` on its own); quests are `content\quests.json` in Works' content-pack format, which both loaders read.
-Not yet under Works: the campaign scripts (items' buffs and mounts, weapon-bound abilities), so those items do nothing.
+The campaign scripts (items' buffs and mounts), weapon-bound abilities, campaign icons and campaign loot come from the
+**CampaignRuntime** Works mod (`src/Underrail.Campaign.Works`): the same code the BepInEx plugin runs
+(`src/Underrail.Campaign.Runtime`), with the scripts' names added through Works' named-script API. A campaign whose items
+use them requires it in its `mod.json` (`ctool pack`, `build` and `manifest` add it). Build it against a Works build:
+`dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>`; the
+output folder `bin/Release/CampaignRuntime` goes into the game's `Mods` folder. `ctool works-test <that Works folder>
+<CampaignRuntime.dll>` runs it on the game's code without starting the game. Not tested in the game under Works yet.
 
 Requires Windows and Underrail 1.3.x (Steam or GOG). The campaigns run under BepInEx 6 for .NET Framework (x86), the mod
 loader: the installer brings it (the official

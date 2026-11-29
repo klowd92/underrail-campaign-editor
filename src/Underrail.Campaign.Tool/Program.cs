@@ -176,6 +176,10 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
                     case "quest-ingame":
                         QuestTest.PrepareInGame(game, args[1], args[2], args[3]);
                         return 0;
+                    case "works-test":
+                        // ctool works-test <folder with UnderRailWorks.dll and FNA.dll> <CampaignRuntime.dll>
+                        WorksRuntimeTest.Run(game, args[1], args[2]);
+                        return Environment.ExitCode;
                     case "quest-test":
                         QuestTest.Run(game, args[1]);
                         return Environment.ExitCode;

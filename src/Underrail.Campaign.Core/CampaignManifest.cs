@@ -41,7 +41,8 @@ namespace Underrail.Campaign.Core
     /// A campaign's mod.json: what UnderRailWorks needs to load it as a mod (its Mods screen shows the name, version and
     /// description; "requires" orders it after the campaigns it builds on and refuses it without them). Written by ctool pack
     /// and ctool build when the campaign has none; keys already there are kept (an author's version, description...), and
-    /// required campaigns are added to "requires". The campaign plugin (BepInEx) ignores the file.
+    /// required campaigns are added to "requires", and CampaignRuntime when the campaign's items need it. The campaign plugin
+    /// (BepInEx) ignores the file.
     /// </summary>
     public static class CampaignManifest
     {
@@ -49,6 +50,48 @@ namespace Underrail.Campaign.Core
         /// <summary>The UnderRailWorks API version campaigns are made for (Works' WorksApi.Major.Minor).</summary>
         public const string WorksVersion = "0.9";
         private static readonly string[] Order = { "id", "name", "version", "author", "works", "description", "requires" };
+        /// <summary>The UnderRailWorks mod that runs the campaign scripts (src/Underrail.Campaign.Works).</summary>
+        public const string RuntimeMod = "CampaignRuntime";
+
+        /// <summary>
+        /// Whether the campaign needs the CampaignRuntime mod under UnderRailWorks: an item naming a campaign script
+        /// (Campaign.Buff, Mount...) or carrying CampaignLoot / CampaignOwnAttacksOff, or campaign icons (data\icons\campaign.iconset).
+        /// Not seen here: a weapon that only grants a creature ability (it works without the runtime, with the creature's numbers).
+        /// </summary>
+        public static bool NeedsRuntime(string campaign)
+        {
+            var data = Path.Combine(campaign, "data");
+            if (File.Exists(Path.Combine(data, @"icons\campaign.iconset"))) return true;
+            var items = Path.Combine(data, @"Rules\Items");
+            if (!Directory.Exists(items)) return false;
+            var markers = new[] { CampaignScripts.Prefix, "CampaignLoot", CampaignScripts.OwnAttacksOff }.Select(Encoding.UTF8.GetBytes).ToList();
+            foreach (var file in Directory.GetFiles(items, "*.item", SearchOption.AllDirectories))
+            {
+                byte[] bytes;
+                try { bytes = Unpacked(File.ReadAllBytes(file)); } catch (Exception) { continue; }
+                if (markers.Any(m => IndexOf(bytes, m) >= 0)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A data file's bytes uncompressed (a 24-byte header, then gzip when it starts 1f 8b), or as they are.</summary>
+        private static byte[] Unpacked(byte[] bytes)
+        {
+            if (bytes.Length < 26 || bytes[24] != 0x1f || bytes[25] != 0x8b) return bytes;
+            using (var gzip = new System.IO.Compression.GZipStream(new MemoryStream(bytes, 24, bytes.Length - 24), System.IO.Compression.CompressionMode.Decompress))
+            using (var m = new MemoryStream()) { gzip.CopyTo(m); return m.ToArray(); }
+        }
+
+        private static int IndexOf(byte[] bytes, byte[] pattern)
+        {
+            for (int i = 0, last = bytes.Length - pattern.Length; i <= last; i++)
+            {
+                int j = 0;
+                while (j < pattern.Length && bytes[i + j] == pattern[j]) j++;
+                if (j == pattern.Length) return i;
+            }
+            return -1;
+        }
 
         public static string FileOf(string campaign) => Path.Combine(campaign, FileName);
 
@@ -112,7 +155,9 @@ namespace Underrail.Campaign.Core
             var list = (m.TryGetValue("requires", out var r) && r is object[] old ? old.Select(o => Convert.ToString(o, CultureInfo.InvariantCulture)) : Enumerable.Empty<string>()).ToList();
             // "Other", "Other >= 1.2", "Other@1.2": the id is the part before a space, '@' or '>'.
             string IdOf(string dependency) => Regex.Match(dependency ?? "", @"^[^\s@>=<]+").Value;
-            foreach (var id in (requires ?? Enumerable.Empty<string>()).Select(Id))
+            var needed = (requires ?? Enumerable.Empty<string>()).Select(Id).ToList();
+            if (NeedsRuntime(campaign)) needed.Add(RuntimeMod);     // its item scripts, icons, loot: the CampaignRuntime mod
+            foreach (var id in needed)
                 if (!list.Any(d => string.Equals(IdOf(d), id, StringComparison.OrdinalIgnoreCase))) list.Add(id);
             if (list.Count > 0) m["requires"] = list.ToArray(); else m.Remove("requires");
             var file = FileOf(campaign);

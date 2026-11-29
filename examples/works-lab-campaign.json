@@ -1,0 +1,45 @@
+{
+  "campaign": "WorksLab",
+  "notes": "In-game test of a campaign under UnderRailWorks with the CampaignRuntime mod: in game, open the console (`) and type go wl_lab. One room: a footlocker with a stim (buff), a bike key and fuel (mount, refuelling every 2 minutes), a flamer (weapon-bound flamethrower, its own attacks off, a campaign icon); a quest started on arrival and completed at the gap in the wall; a rathound behind the wall.",
+
+  "icons": [ { "name": "ThreadBotFlamethrowerAttack", "picture": "works-lab-flame.png" } ],
+
+  "items": [
+    { "id": "wl_stim", "like": "Health Hypo", "name": "Lab Stim", "description": "Works Lab test: +30% movement speed and +2 Agility for 5 minutes.", "value": 10,
+      "use": { "title": "Injecting", "ap": 10, "consumed": true,
+               "buff": { "code": "wl_stim", "name": "Lab Stim", "minutes": 5,
+                         "effects": [ { "effect": "MMSE", "amount": 0.3 }, { "effect": "MBAFE", "baseAbilityName": "Agility", "value": 2 } ] } } },
+    { "id": "wl_fuel", "like": "Fusion Cell", "name": "Lab Bike Fuel", "description": "Works Lab test: 2 minutes of riding.", "value": 5,
+      "loot": [ { "category": "Tech", "weight": 5, "levels": [1, 30] } ] },
+    { "id": "wl_bike_key", "like": "devices\\compass", "name": "Lab Bike Key", "description": "Works Lab test: ride (a jet ski rider's look), faster and louder; uses fuel.", "value": 5,
+      "use": { "title": "Riding", "ap": 0, "seconds": 1,
+               "mount": { "code": "wl_bike", "name": "Riding the Lab Bike", "look": "v_xpbl_aegispatroller_ags", "icon": "Sprint", "fuel": "wl_fuel", "minutesPerFuel": 2,
+                          "effects": [ { "effect": "MMSE", "amount": 0.6 }, { "effect": "MSFE1", "skillName": "Stealth", "value": -50 } ] } } },
+    { "id": "wl_flamer", "like": "weapons\\xphw\\m60", "name": "Lab Flamer", "description": "Works Lab test: a flame cone, the weapon's own AP, range and damage; no bullets.",
+      "damage": [ { "min": 25, "max": 40, "type": "Heat" } ], "actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ], "ownAttacks": false }
+  ],
+
+  "quests": [
+    { "name": "wl_quest", "group": "Works Lab", "classicXp": 100, "oddityXp": 1,
+      "journal": "Works Lab test: walk through the gap in the lab's wall." }
+  ],
+
+  "zones": [
+    { "name": "wl_lab", "title": "Works Lab", "like": "cc7", "level": 5, "width": 16, "height": 12, "floor": "floor\\cavelux",
+      "walls": [
+        { "wall": "walls\\cavelux", "rect": [0, 0, 16, 12] },
+        { "wall": "walls\\cavelux", "line": [[9, 1], [9, 8]] }
+      ],
+      "objects": [
+        { "item": "objects\\containers\\footlocker-g-s", "at": [3, 2],
+          "contents": [ { "item": "wl_stim", "count": 3 }, { "item": "wl_bike_key", "count": 1 }, { "item": "wl_fuel", "count": 3 }, { "item": "wl_flamer", "count": 1 } ] },
+        { "item": "objects\\lightsources\\tablelamp", "at": [5, 2] }
+      ],
+      "creatures": [ { "creature": "creatures\\rathound", "at": [13, 3] } ],
+      "waypoints": [ { "name": "Start", "at": [2, 6], "facing": "East" } ],
+      "triggers": [
+        { "name": "wl_arrive", "rect": [1, 4, 3, 5], "once": true, "onEnter": { "startQuest": "wl_quest" } },
+        { "name": "wl_gap", "rect": [9, 9, 1, 2], "once": true, "onEnter": { "completeQuest": "wl_quest" } }
+      ] }
+  ]
+}

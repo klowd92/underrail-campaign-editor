@@ -48,7 +48,10 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
             if (args[0] == "where")
             {
                 // Before loading the game: where it was found, and every place looked at.
-                Console.WriteLine("game: " + (GameLocator.Find() ?? "not found (set UNDERRAIL_DIR)"));
+                var found = GameLocator.Find();
+                Console.WriteLine("game: " + (found ?? "not found (set UNDERRAIL_DIR)"));
+                if (found != null)
+                    Console.WriteLine("code: " + System.IO.Path.GetFileName(GameLocator.GameExe(found)) + (GameLocator.HasWorks(found) ? " (UnderRailWorks is installed)" : ""));
                 Console.WriteLine("Steam libraries: " + string.Join("; ", GameLocator.SteamLibraries().DefaultIfEmpty("none")));
                 foreach (var c in GameLocator.Candidates().Where(c => !string.IsNullOrEmpty(c)))
                     Console.WriteLine($"  {(GameLocator.IsGameDirectory(c) ? "found " : "      ")} {c}");

@@ -26,9 +26,10 @@ namespace Underrail.Campaign.Core
         private GameRuntime(string gameDirectory)
         {
             GameDirectory = gameDirectory;
-            var exe = Path.Combine(gameDirectory, "underrail.exe");
-            if (!File.Exists(exe))
-                throw new FileNotFoundException("underrail.exe was not found in the game directory.", exe);
+            // underrail.exe, or the original kept as underrail.exe.backup when UnderRailWorks (or UnderRailFixes 1.x) is installed.
+            var exe = GameLocator.GameExe(gameDirectory)
+                ?? throw new FileNotFoundException("The original underrail.exe was not found in the game directory (nor underrail.exe.backup, where UnderRailWorks keeps it).", Path.Combine(gameDirectory, "underrail.exe"));
+            GameExe = exe;
 
             // The game resolves its own DLLs (SFML, Galaxy, ...) relative to its folder.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveFromGameDirectory;
@@ -74,6 +75,8 @@ namespace Underrail.Campaign.Core
                 "Underrail was not found in the usual places (Steam libraries, GOG Galaxy, GOG installer). Set the environment variable UNDERRAIL_DIR to the game folder (the one with underrail.exe).");
 
         public string GameDirectory { get; }
+        /// <summary>The file the game's code was loaded from: underrail.exe, or underrail.exe.backup (UnderRailWorks installed).</summary>
+        public string GameExe { get; }
         public string DataDirectory => Path.Combine(GameDirectory, "data");
         public Assembly Assembly { get; }
         public IReadOnlyList<Type> Types { get; }
@@ -141,6 +144,10 @@ namespace Underrail.Campaign.Core
         private Assembly ResolveFromGameDirectory(object sender, ResolveEventArgs e)
         {
             var name = new AssemblyName(e.Name).Name;
+            // The game itself (asked for by name, e.g. by type names in data): the copy already loaded. Its file may be
+            // underrail.exe.backup, and underrail.exe may be UnderRailWorks' native launcher.
+            if (Assembly != null && string.Equals(name, Assembly.GetName().Name, StringComparison.OrdinalIgnoreCase))
+                return Assembly;
             foreach (var ext in new[] { ".dll", ".exe" })
             {
                 var path = Path.Combine(GameDirectory, name + ext);

@@ -124,7 +124,7 @@ A new zone:
 - **Connecting zones**: an exit is a rect on the edge (usually 1 tile deep, 2 to 3 wide) in a gap of the outer wall; it
   leads to a zone and a waypoint there (`arrive`). Put that waypoint 1 tile inside the other zone's matching exit, so walking
   back is natural. Every exit needs a way back.
-- **Editing an existing zone** (the game's, or a required campaign's): `{ "base": "my_zone", "exits": [...], "npcs": [...] }`
+- **Editing an existing zone** (the game's, or a required campaign's): `{ "base": "ce_hideout", "exits": [...], "npcs": [...] }`
   with the same lists (no size, floor). It is copied into your campaign. Use it for the way in from the game world.
   - The game loads each zone from the first campaign folder **by name** that has it: a copy of another campaign's zone
     is ignored when that campaign sorts first (Sample before StaticInTheDeep). Edit game zones, not another campaign's.
@@ -149,7 +149,7 @@ A new zone:
 - **Ways between zones** (as the game does it): exits (walk onto them); hatches; a dialog answer with `travel` (a ferryman, an
   elevator operator, a terminal you talk to: Core City's docks work this way); a trigger job `travel` (a collapsing floor, a
   scripted ride, a hidden passage). The way into the campaign from the game world is one of these added to an existing zone
-  (`"base": "my_zone"`). Elevators as objects and the train system: not yet.
+  (`"base": "ce_hideout"`). Elevators as objects and the train system: not yet.
 - **Doors and containers** (`ctool palette --kind door`, `--kind container`; not everything under `objects\\containers` is
   one, some crates are scenery) take more keys in `objects`:
   ```json

@@ -20,7 +20,7 @@ namespace Underrail.Campaign.Tool
 
             var catalog = ZoneDocument.Catalog(game, new[] { campaign, sample });
             var own = catalog.Where(z => z.Source == "Example").Select(z => z.Name).ToList();
-            Check(new[] { "ex_outpost", "ex_tunnel", "ex_den", "my_zone" }.All(own.Contains) && new World(game).ReadCampaignLocales(campaign).Count == 3,
+            Check(new[] { "ex_outpost", "ex_tunnel", "ex_den", "ce_hideout" }.All(own.Contains) && new World(game).ReadCampaignLocales(campaign).Count == 3,
                 $"zones: {string.Join(", ", own)}; 3 locales");
             var outpost = ZoneDocument.Open(game, catalog.First(z => z.Name == "ex_outpost" && z.Source == "Example"));
             var marta = Zones.LayerEntities(outpost.Layer, outpost.Area(0)).Cast<object>().Single(e => (string)e.Get("E2:N") == "Marta");

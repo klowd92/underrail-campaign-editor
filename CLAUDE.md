@@ -90,7 +90,7 @@ the game's story layers, a save's own copy, one tile explained, paths), `ctool t
   `ctool npc-ingame <Campaigns\AAQuestTest> <Sample> my_zone 14 9 [room]` (Marta in a new room: dialog by variable, quests,
   items, experience, travel, trading from qt_store, "Hand me your things." proves her gear); `ctool ingame-test <dir> <Sample>
   my_zone` (campaign art pillars); `ctool build <Campaigns\Example> examples\example-campaign.json` (the example: walk in from
-  my_zone's exit at 14,9).
+  ce_hideout's exit at 12,6, the east wall of the Sample's hideout).
 
 ## The editor windows
 

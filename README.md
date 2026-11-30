@@ -51,7 +51,9 @@ manifest <campaign>` on its own); quests are `content\quests.json` in Works' con
 The campaign scripts (items' buffs and mounts), weapon-bound abilities, campaign icons and campaign loot come from the
 **CampaignRuntime** Works mod (`src/Underrail.Campaign.Works`): the same code the BepInEx plugin runs
 (`src/Underrail.Campaign.Runtime`), with the scripts' names added through Works' named-script API. A campaign whose items
-use them requires it in its `mod.json` (`ctool pack`, `build` and `manifest` add it). Build it against a Works build:
+use them requires it in its `mod.json` (`ctool pack`, `build` and `manifest` add it, and take it out when no longer
+needed); its zip carries it (`Mods\CampaignRuntime`), and `Install.cmd` installs it on a Works game unless a newer one is
+there. The tools' installer keeps a copy for packaging (`works\CampaignRuntime`). Build it against a Works build:
 `dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>`; the
 output folder `bin/Release/CampaignRuntime` goes into the game's `Mods` folder. `ctool works-test <that Works folder>
 <CampaignRuntime.dll>` runs it on the game's code without starting the game. Not tested in the game under Works yet.

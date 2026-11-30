@@ -35,6 +35,8 @@ try {
             Write-Host "Campaign: $id (an UnderRailWorks mod, in Mods\$id)"
         }
         if ($Remove) { exit 0 }
+        # The campaign scripts' mod, when the zip has it (its items use them): kept if a newer one is installed.
+        Write-Host (Install-CampaignRuntime $game (Join-Path $package 'Mods\CampaignRuntime'))
         $requires = Join-Path $PSScriptRoot 'requires.txt'
         if (Test-Path $requires) {
             foreach ($r in Get-Content $requires | Where-Object { $_ }) {

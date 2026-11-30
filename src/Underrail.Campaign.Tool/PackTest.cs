@@ -69,6 +69,28 @@ namespace Underrail.Campaign.Tool
             Check(package.Check().Any(i => i.Severity == Severity.Error && i.File == CampaignManifest.FileName && i.Message.Contains("two words")), "found: a mod.json id UnderRailWorks would refuse");
             File.WriteAllText(manifestFile, goodManifest);
 
+            // A campaign whose items need CampaignRuntime (here: campaign icons) carries it for UnderRailWorks players.
+            var fakeRuntime = campaign + "_runtime";
+            Directory.CreateDirectory(fakeRuntime);
+            File.WriteAllText(Path.Combine(fakeRuntime, "CampaignRuntime.dll"), "test");
+            File.WriteAllText(Path.Combine(fakeRuntime, "mod.json"), "{ \"id\": \"CampaignRuntime\", \"version\": \"1.1.0\", \"works\": \"0.9\" }");
+            var iconset = Path.Combine(campaign, @"data\icons\campaign.iconset");
+            Directory.CreateDirectory(Path.GetDirectoryName(iconset));
+            File.WriteAllText(iconset, "test");
+            package.Write(campaign + "_rt.zip", pluginDll, null, fakeRuntime);
+            using (var z = ZipFile.OpenRead(campaign + "_rt.zip"))
+            {
+                var names = z.Entries.Select(e => e.FullName).ToList();
+                string note; using (var r = new StreamReader(z.GetEntry("INSTALL.txt").Open())) note = r.ReadToEnd();
+                Check(names.Contains("Mods/CampaignRuntime/CampaignRuntime.dll") && names.Contains("Mods/CampaignRuntime/mod.json") && note.Contains(@"Mods\CampaignRuntime"),
+                    "items that need CampaignRuntime: the zip carries Mods\\CampaignRuntime for UnderRailWorks, INSTALL.txt says so");
+            }
+            File.Delete(iconset);
+            CampaignManifest.Ensure(campaign, new[] { sampleCampaign });
+            Check(!package.NeedsWorksRuntime && !((object[])CampaignManifest.Read(campaign)["requires"]).Cast<string>().Contains(CampaignManifest.RuntimeMod),
+                "without them it isn't needed, and mod.json no longer requires it");
+            Directory.Delete(fakeRuntime, true);
+
             // Seeded mistakes.
             var logic = new DialogLogic(game);
             var bad = DialogDocument.New(game, @"campaign\bad", "qt_marta", "Broken on purpose.");

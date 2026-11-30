@@ -84,6 +84,10 @@ namespace Underrail.Campaign.Core
             }
 
             // Quests.
+            // CampaignRuntime: bundled for UnderRailWorks players when the items need it.
+            if (NeedsWorksRuntime && WorksModBundle.Find() == null)
+                Add(Severity.Warning, CampaignManifest.FileName, $"its items need the {CampaignManifest.RuntimeMod} mod under UnderRailWorks, and no build of it was found to put in the zip (install the tools with it, or build src\\Underrail.Campaign.Works): UnderRailWorks players would have to install it themselves");
+
             // mod.json (UnderRailWorks): written when packaging if missing; one that's there must load.
             foreach (var problem in CampaignManifest.Problems(_campaign)) Add(Severity.Error, CampaignManifest.FileName, problem);
 
@@ -188,8 +192,14 @@ namespace Underrail.Campaign.Core
 
         /// <summary>Writes the zip: Campaigns\&lt;name&gt;\..., the plugin dll, INSTALL.txt, Install.cmd and install\ (scripts,
         /// requires.txt, BepInEx from <paramref name="bepinexDir"/> or <see cref="BepInExBundle.Find"/>).</summary>
-        public void Write(string zipPath, string pluginDll, string bepinexDir = null)
+        /// <summary>Whether this campaign, or a campaign it requires, needs the CampaignRuntime mod under UnderRailWorks.</summary>
+        public bool NeedsWorksRuntime => new[] { _campaign }.Concat(_requires).Any(CampaignManifest.NeedsRuntime);
+
+        public void Write(string zipPath, string pluginDll, string bepinexDir = null, string worksModDir = null)
         {
+            // CampaignRuntime for UnderRailWorks players, when the campaign's items need it (Install.cmd installs it into Mods).
+            worksModDir = NeedsWorksRuntime ? worksModDir ?? WorksModBundle.Find() : null;
+            if (worksModDir != null && !WorksModBundle.IsBundle(worksModDir)) throw new FileNotFoundException("Not a CampaignRuntime build (CampaignRuntime.dll and mod.json): " + worksModDir);
             if (!File.Exists(pluginDll)) throw new FileNotFoundException("The plugin isn't built or installed.", pluginDll);
             bepinexDir = bepinexDir ?? BepInExBundle.Find();
             if (!BepInExBundle.IsBundle(bepinexDir))
@@ -209,6 +219,9 @@ namespace Underrail.Campaign.Core
                 Entry(zip, "INSTALL.txt", Encoding.UTF8.GetBytes(InstallNote()));
                 Entry(zip, "Install.cmd", Encoding.ASCII.GetBytes(InstallCmd));
                 foreach (var script in new[] { "UnderrailSetup.ps1", "install-campaign.ps1" }) Entry(zip, @"install\" + script, Resource(script));
+                if (worksModDir != null)
+                    foreach (var f in new[] { "CampaignRuntime.dll", "mod.json" })
+                        Entry(zip, $@"Mods\{CampaignManifest.RuntimeMod}\{f}", File.ReadAllBytes(Path.Combine(worksModDir, f)));
                 if (_requires.Count > 0) Entry(zip, @"install\requires.txt", Encoding.UTF8.GetBytes(string.Join("\r\n", Requires) + "\r\n"));
                 var bundle = Path.GetFullPath(bepinexDir).TrimEnd('\\');
                 foreach (var f in Directory.GetFiles(bundle, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
@@ -236,6 +249,11 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        /// <summary>INSTALL.txt's "by hand" line for UnderRailWorks: the bundled CampaignRuntime too, when there is one.</summary>
+        private string RuntimeHint => NeedsWorksRuntime
+            ? ", and Mods\\CampaignRuntime too (the campaign's item scripts;\nkeep an installed one if it is newer)"
+            : "";
+
         public string InstallNote() => $@"{Name}: a campaign for Underrail
 =====================================
 
@@ -255,7 +273,7 @@ Install
 
 With UnderRailWorks (github.com/Rhiyo/UnderRailWorks) installed in the game, Install.cmd puts the campaign in
 Mods\<its id> instead, as a Works mod: no BepInEx and no shortcut. Start the game as usual; the main menu's Mods screen
-lists the campaign. By hand: copy Campaigns\{Name} of this zip to the game's Mods folder.
+lists the campaign. By hand: copy Campaigns\{Name} of this zip to the game's Mods folder{RuntimeHint}.
 
 By hand instead: copy install\bepinex\* into the game folder (skip if BepInEx is there), set the line above in
 BepInEx\config\BepInEx.cfg, copy the Campaigns and BepInEx folders of this zip into the game folder, and start
@@ -327,6 +345,30 @@ namespace Underrail.Campaign.Core
 {
     /// <summary>The BepInEx that packaged campaigns carry (tools\bepinex.txt): bepinex\ next to the installed tools, or a source
     /// copy's out\bepinex (tools\get-bepinex.ps1).</summary>
+    /// <summary>
+    /// The CampaignRuntime mod for UnderRailWorks (src/Underrail.Campaign.Works) to put into campaign zips: the installed tools'
+    /// works\CampaignRuntime (install.ps1 puts it there), else a source build's bin\Release\CampaignRuntime.
+    /// </summary>
+    public static class WorksModBundle
+    {
+        public const string Folder = @"works\CampaignRuntime";
+
+        public static string Find()
+        {
+            var dir = AppDomain.CurrentDomain.BaseDirectory;
+            var installed = Path.Combine(dir, Folder);
+            if (IsBundle(installed)) return installed;
+            for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
+            {
+                var built = Path.Combine(d.FullName, @"src\Underrail.Campaign.Works\bin\Release\CampaignRuntime");
+                if (IsBundle(built)) return built;
+            }
+            return null;
+        }
+
+        public static bool IsBundle(string dir) => dir != null && File.Exists(Path.Combine(dir, "CampaignRuntime.dll")) && File.Exists(Path.Combine(dir, "mod.json"));
+    }
+
     public static class BepInExBundle
     {
         public static string Find()

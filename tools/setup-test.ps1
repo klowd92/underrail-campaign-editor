@@ -88,7 +88,11 @@ Check (-not (Test-Path "$fresh\BepInEx.NET.Framework.Launcher.exe") -and -not (T
 $msg = Remove-AddedBepInEx $old
 Check ((Test-Path "$old\BepInEx.NET.Framework.Launcher.exe") -and $msg -match 'not installed by these tools') 'remove BepInEx: one the installer did not add is kept'
 
-# 7. UnderRailWorks installed: the campaign becomes a Works mod in Mods\<id>; no BepInEx, loader or shortcut.
+# 7. UnderRailWorks installed: the campaign becomes a Works mod in Mods\<id>; no BepInEx, loader or shortcut. The package
+# here gets a CampaignRuntime (as a zip of a campaign whose items need it carries one).
+New-Item -ItemType Directory -Force (Join-Path $package 'Mods\CampaignRuntime') | Out-Null
+Set-Content (Join-Path $package 'Mods\CampaignRuntime\CampaignRuntime.dll') 'runtime 1.1.0'
+Set-Content (Join-Path $package 'Mods\CampaignRuntime\mod.json') '{ "id": "CampaignRuntime", "version": "1.1.0", "works": "0.9" }'
 $works = New-Game 'works'
 Set-Content "$works\underrail.exe.backup" 'the original'; Set-Content "$works\UnderRailWorks.dll" 'works'
 $id = Get-CampaignId (Join-Path $package "Campaigns\$campaign")
@@ -105,6 +109,11 @@ Remove-Item (Join-Path $older "Campaigns\$campaign\mod.json")
 $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $older 'install\install-campaign.ps1') -GameDir $works 2>&1 | Out-String
 $made = Get-Content -Raw "$works\Mods\$campaign\mod.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
 Check ($LASTEXITCODE -eq 0 -and $made.id -eq ($campaign -replace '[^A-Za-z0-9._-]', '') -and $made.works -eq '0.9' -and $made.version -eq '1.0.0') 'Works: an older zip without mod.json gets a minimal one'
+Check ((Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 1.1.0') 'Works: the bundled CampaignRuntime installed into Mods\CampaignRuntime'
+Set-Content "$works\Mods\CampaignRuntime\mod.json" '{ "id": "CampaignRuntime", "version": "9.0.0", "works": "0.9" }'
+Set-Content "$works\Mods\CampaignRuntime\CampaignRuntime.dll" 'runtime 9.0.0'
+$r = Run $works
+Check ($r.Code -eq 0 -and (Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 9.0.0' -and $r.Out -match 'newer') 'Works: a newer installed CampaignRuntime is kept'
 $r = Run $works @('-Remove')
 Check ($r.Code -eq 0 -and -not (Test-Path "$works\Mods\$id")) 'Works: -Remove deletes Mods\<id>'
 

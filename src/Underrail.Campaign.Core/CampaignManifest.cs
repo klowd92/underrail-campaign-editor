@@ -156,7 +156,9 @@ namespace Underrail.Campaign.Core
             // "Other", "Other >= 1.2", "Other@1.2": the id is the part before a space, '@' or '>'.
             string IdOf(string dependency) => Regex.Match(dependency ?? "", @"^[^\s@>=<]+").Value;
             var needed = (requires ?? Enumerable.Empty<string>()).Select(Id).ToList();
-            if (NeedsRuntime(campaign)) needed.Add(RuntimeMod);     // its item scripts, icons, loot: the CampaignRuntime mod
+            // CampaignRuntime is the tools' to manage: required while the items need it, taken out when they no longer do.
+            if (NeedsRuntime(campaign)) needed.Add(RuntimeMod);
+            else list.RemoveAll(d => string.Equals(IdOf(d), RuntimeMod, StringComparison.OrdinalIgnoreCase));
             foreach (var id in needed)
                 if (!list.Any(d => string.Equals(IdOf(d), id, StringComparison.OrdinalIgnoreCase))) list.Add(id);
             if (list.Count > 0) m["requires"] = list.ToArray(); else m.Remove("requires");

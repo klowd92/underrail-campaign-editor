@@ -63,6 +63,23 @@ function Add-CampaignManifest([string]$campaign) {
     [IO.File]::WriteAllText($manifest, $json, (New-Object Text.UTF8Encoding $false))
 }
 
+# The CampaignRuntime mod (campaign scripts, weapon-bound abilities, icons, loot under UnderRailWorks) from a folder with
+# CampaignRuntime.dll and mod.json into the game's Mods\CampaignRuntime. An installed one with a newer version is kept
+# (the same mod serves every campaign). Returns what it did.
+function Install-CampaignRuntime([string]$game, [string]$from) {
+    if (-not $from -or -not (Test-Path (Join-Path $from 'CampaignRuntime.dll')) -or -not (Test-Path (Join-Path $from 'mod.json'))) { return 'CampaignRuntime: none to install' }
+    $to = Join-Path $game 'Mods\CampaignRuntime'
+    $ours = [version](Get-Content (Join-Path $from 'mod.json') -Raw | ConvertFrom-Json).version
+    if (Test-Path (Join-Path $to 'mod.json')) {
+        try { $theirs = [version](Get-Content (Join-Path $to 'mod.json') -Raw | ConvertFrom-Json).version } catch { $theirs = $null }
+        if ($theirs -and $theirs -gt $ours) { return "CampaignRuntime: $theirs is installed (newer than $ours), kept" }
+    }
+    New-Item -ItemType Directory -Force $to | Out-Null
+    foreach ($f in 'CampaignRuntime.dll', 'mod.json') { Copy-Item (Join-Path $from $f) $to -Force }
+    Unblock-Tree $to
+    return "CampaignRuntime: $ours (Mods\CampaignRuntime)"
+}
+
 function Assert-GameClosed {
     if (Get-Process -Name 'BepInEx.NET.Framework.Launcher', 'underrail' -ErrorAction SilentlyContinue) { throw 'Underrail is running: close it first.' }
 }

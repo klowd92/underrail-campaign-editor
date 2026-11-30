@@ -18,7 +18,8 @@ UnderrailCampaign.slnx)" -c Release -v q -nologo`; built .exe files need `chmod 
 The game folder is found by `GameLocator` (UNDERRAIL_DIR, then every Steam library, then GOG); `ctool where` shows it; the
 installers use the same order (`tools/UnderrailSetup.ps1`). BepInEx is pinned in `tools/bepinex.txt` (official 6.0.0-pre.2,
 net40 x86, SHA-256); `tools/get-bepinex.ps1` puts it in `out\bepinex`: the plugin compiles against it (else the game folder's,
-`-p:GameDir=`), the installers and every packaged campaign carry it. Release zip: `tools/release.sh <version>` (bump
+`-p:GameDir=`), the installers and every packaged campaign carry it. Release zip: `WORKS_DIR=<Windows folder with UnderRailWorks.dll and FNA.dll> tools/release.sh <version>` (WORKS_DIR builds the
+CampaignRuntime mod into `files\works`) (bump
 `Directory.Build.props` and the plugin's `[BepInPlugin]` version first; `release/README.txt` is the people's readme in it); builds map source paths to `/_/` (no local folders in
 the binaries). Everything targets .NET Framework 4.8 x86
 on purpose: the tools load the game's own code (a 32-bit .NET Framework program on XNA 4.0) and use it.

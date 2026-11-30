@@ -76,6 +76,16 @@ function Install {
     }
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $tools 'bepinex')
     Copy-Item $payload (Join-Path $tools 'bepinex') -Recurse
+    # CampaignRuntime (the UnderRailWorks mod): packaging bundles it from works\CampaignRuntime; a release has it in files\works,
+    # a source copy only when built (src\Underrail.Campaign.Works, -p:WorksDir=...).
+    $runtime = if ($release) { Join-Path $files 'works\CampaignRuntime' } else { Join-Path $root 'src\Underrail.Campaign.Works\bin\Release\CampaignRuntime' }
+    $runtimeNote = 'not built (src\Underrail.Campaign.Works): campaigns made here need it under UnderRailWorks'
+    if (Test-Path (Join-Path $runtime 'CampaignRuntime.dll')) {
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $tools 'works')
+        New-Item -ItemType Directory -Force (Join-Path $tools 'works\CampaignRuntime') | Out-Null
+        foreach ($f in 'CampaignRuntime.dll', 'mod.json') { Copy-Item (Join-Path $runtime $f) (Join-Path $tools 'works\CampaignRuntime') -Force }
+        $runtimeNote = if ($works) { Install-CampaignRuntime $game $runtime } else { 'CampaignRuntime: with the tools, for campaign zips' }
+    }
     Unblock-Tree $tools
 
     # 4. The sample campaign, made from your game files. Never overwritten silently: the editors save into it.
@@ -105,6 +115,7 @@ function Install {
     Write-Host "  In the game folder ($game):"
     if ($works) {
         Write-Host '    UnderRailWorks is installed: campaigns are Works mods (no BepInEx, campaign loader or extra shortcut)'
+        Write-Host "    $runtimeNote"
         Write-Host "    Campaigns folder: Mods (Sample campaign $sampleNote)"
     } else {
         Write-Host "    $bepinex"

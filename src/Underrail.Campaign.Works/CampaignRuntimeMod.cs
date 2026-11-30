@@ -41,8 +41,8 @@ namespace Underrail.Campaign.Works
                 Scripts.Add(this, n, call => ScriptRunner.Run(call.Initiator?.GameObject, call.Target?.GameObject,
                     call.Args as Dictionary<string, object> ?? new Dictionary<string, object>(call.Args), n));
             }
-            Log.Info("campaign scripts: " + string.Join(", ", CampaignScripts.All) + "; campaigns: "
-                + (host.Campaigns.Count == 0 ? "none" : string.Join(", ", host.Campaigns.Select(Path.GetFileName))));
+            // The campaigns themselves are read later, on first use (Works lists the mods' data folders after every mod's Load).
+            Log.Info("campaign scripts: " + string.Join(", ", CampaignScripts.All));
         }
 
         // The game's assembly: the one with its serializer (a real name: DeserializeFromBinaryFileCompressed).

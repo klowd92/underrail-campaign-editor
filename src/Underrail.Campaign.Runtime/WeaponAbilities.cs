@@ -32,6 +32,8 @@ namespace Underrail.Campaign.Runtime
         {
             _links = links; _harmony = harmony; Host = host; _tag = host.Game.Tag;
             Patch(harmony, "weapon-bound abilities: usable from the active hand", links.Usable, nameof(OnlyFromActiveWeapon));
+            // Declared once on the abilities' base (no ability overrides it): checks the type against Bound, then the hand.
+            Patch(harmony, "weapon-bound abilities: the gun's firing animation", links.AbilityAnimation, nameof(GunAnimation));
         }
 
         private static void Scan()
@@ -50,6 +52,10 @@ namespace Underrail.Campaign.Runtime
                     if (_links.OverrideOf(kv.Key, _links.Range) is MethodInfo range) Patch(_harmony, $"weapon-bound {kv.Value}: range", range, nameof(WeaponRange));
                 }
                 if (Bound.ContainsValue(Flamethrower)) Patch(_harmony, "weapon-bound Flamethrower: damage", _links.FlameHitConstructor, nameof(FlameDamage));
+                // Icons: an ability whose icon name is none (the robots' flamethrower) gets its technical name, which a campaign's
+                // icons (data\icons\campaign.iconset) can name. The override, or the base when the type has none.
+                foreach (var kv in Bound.ToList())
+                    Patch(_harmony, $"weapon-bound {kv.Value}: icon", _links.OverrideOf(kv.Key, _links.AbilityIcon) ?? _links.AbilityIcon, nameof(CampaignIcon));
                 Host.Info($"Weapon-bound abilities: {(Bound.Count == 0 ? "none" : string.Join(", ", Bound.Values))}");
             }
             catch (Exception ex) { Host.Error($"Could not set up weapon-bound abilities: {ex.GetBaseException()}"); }
@@ -133,6 +139,40 @@ namespace Underrail.Campaign.Runtime
                 if (!_links.Grants(weapon, name)) result = false;
             }
             catch (Exception ex) { Host.Error($"Own attacks: {ex.GetBaseException().Message}"); }
+        }
+
+        /// <summary>A bound ability with no icon of its own: its technical name, when the icon set has an icon by that name (a
+        /// campaign's, from data\icons\campaign.iconset). The Gear list and the ability bar show it.</summary>
+        private static void CampaignIcon(object __instance, ref string __result)
+        {
+            if (!string.IsNullOrEmpty(__result) || __instance == null || !Bound.TryGetValue(__instance.GetType(), out var name)) return;
+            try
+            {
+                var table = _links.IconTable.GetValue(null) as IDictionary;
+                if (table != null && (table.Contains(name) || table.Contains(name.ToLowerInvariant()))) __result = name;
+            }
+            catch (Exception ex) { Host.Error($"Weapon-bound {name} icon: {ex.GetBaseException().Message}"); }
+        }
+
+        private static readonly string[] PsiStates = { "CastingPsi", "FinishPsi", "ChannelPsi" };
+
+        /// <summary>A bound ability fired from a weapon in the active hand: the character fires the weapon (CharacterState Attack1)
+        /// instead of the psi poses the creature ability was made with (the robots' flamethrower: the hands). Only the descriptor's
+        /// states change; the ability's effect (the flame) is the same.</summary>
+        private static void GunAnimation(object __instance, object __0, object __1, object __result)
+        {
+            if (__result == null || __instance == null || !Bound.TryGetValue(__instance.GetType(), out var name)) return;
+            try
+            {
+                var character = __1 ?? CharacterOfContext(__0);
+                if (character == null || GrantingWeapon(character, name, out _) == null) return;
+                var states = _links.CharacterState;
+                var psi = new HashSet<string>(PsiStates.Select(n => Convert.ToInt32(Enum.Parse(states, n)).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                var attack = Convert.ToInt32(Enum.Parse(states, "Attack1")).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                foreach (var f in __result.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(f => f.FieldType == typeof(string)))
+                    if (f.GetValue(__result) is string v && psi.Contains(v)) f.SetValue(__result, attack);
+            }
+            catch (Exception ex) { Host.Error($"Weapon-bound {name} animation: {ex.GetBaseException().Message}"); }
         }
 
         private static void WeaponApCost(object __instance, object __0, ref int __result)

@@ -140,6 +140,16 @@ namespace Underrail.Campaign.Core
                 "the context's character () → character");
             TechnicalName = Capability.GetProperty("TechnicalName") ?? throw new MissingMemberException("the capability's TechnicalName");
 
+            // An ability's animation: the weapon attacks' base declares a virtual (context, character) → descriptor whose string
+            // fields are CharacterState numbers (wind-up, release, channel...). The robots' flamethrower answers with the psi
+            // states (the hands), a gun attack with none.
+            var attackBase = WeaponAttack.BaseType;
+            AbilityAnimation = One(attackBase.GetMethods(Inst | BindingFlags.DeclaredOnly).Where(m => m.IsVirtual && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { Context, Character })
+                && m.ReturnType.IsClass && m.ReturnType.GetFields(Inst).Count(f => f.FieldType == typeof(string)) >= 4 && m.ReturnType.GetFields(Inst).Any(f => f.FieldType == typeof(int?))),
+                "an ability's animation (context, character) → descriptor");
+            CharacterState = types.Single(t => t.IsEnum && t.Name == "CharacterState");
+
+
             // The active weapon: the character's Offense (real) holds the active hand (a WeaponKey field) and a short method
             // returning the weapon in it (the other one returns the other hand's).
             var offense = character.GetProperty("Offense").PropertyType;
@@ -174,6 +184,34 @@ namespace Underrail.Campaign.Core
             IconSet = tag("ISD");
             IconSetEntries = Il.FieldForKeyInHierarchy(IconSet, "ISD:I");
             IconName = Il.FieldForKeyInHierarchy(iconEntry, "ID:N");
+
+            // An ability's icon name: the icon set's lookup for an ability (a static method of the icon table's class taking the
+            // context's proxy) asks the proxy for a parameterless string, which asks the capability (context) → string.
+            var iconClass = IconTable.DeclaringType;
+            MethodBase proxyIcon = null;
+            foreach (var m in iconClass.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Where(m => m.GetParameters().Length >= 1 && Context.IsAssignableFrom(m.GetParameters()[0].ParameterType) && m.GetParameters()[0].ParameterType != Context))
+            {
+                var proxy = m.GetParameters()[0].ParameterType;
+                foreach (var ins in Il.Read(m).Where(i => i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt))
+                {
+                    MethodBase callee; try { callee = m.Module.ResolveMethod(ins.Token); } catch (ArgumentException) { continue; }
+                    if (callee is MethodInfo mi && mi.ReturnType == typeof(string) && mi.GetParameters().Length == 0 && mi.DeclaringType.IsAssignableFrom(proxy)
+                        && Il.Calls(mi, c => c is MethodInfo ci && ci.ReturnType == typeof(string) && Capability.IsAssignableFrom(ci.DeclaringType)
+                            && ci.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { Context })))
+                    { proxyIcon = mi; break; }
+                }
+                if (proxyIcon != null) break;
+            }
+            if (proxyIcon == null) throw new MissingMethodException("the ability proxy's icon name");
+            MethodInfo iconOf = null;
+            foreach (var ins in Il.Read(proxyIcon).Where(i => i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt))
+            {
+                MethodBase callee; try { callee = proxyIcon.Module.ResolveMethod(ins.Token); } catch (ArgumentException) { continue; }
+                if (callee is MethodInfo ci && ci.ReturnType == typeof(string) && Capability.IsAssignableFrom(ci.DeclaringType) && ci.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { Context }))
+                { iconOf = ci.GetBaseDefinition(); break; }
+            }
+            AbilityIcon = iconOf ?? throw new MissingMethodException("the capability's icon name (context) → string");
 
             // Random loot: the static (ItemRange) → List<entry> table (one per category, built anew on each call); an entry's
             // constructor (generator, weight, count, min level, max level, string, Func<bool>); the item generator IR (item, bool,
@@ -278,6 +316,12 @@ namespace Underrail.Campaign.Core
         public Dictionary<string, Type> CapabilityNames { get; }
         public Type WeaponAttack { get; }
         public Type Context { get; }
+        /// <summary>An ability's animation: (context, character) → descriptor of CharacterState numbers.</summary>
+        public MethodInfo AbilityAnimation { get; }
+        /// <summary>The game's CharacterState enum (real name): Attack1, FinishPsi, ChannelPsi...</summary>
+        public Type CharacterState { get; }
+        /// <summary>An ability's icon name in the icon set: (context) → string (null: no icon).</summary>
+        public MethodInfo AbilityIcon { get; }
         public MethodInfo Usable { get; }
         public MethodInfo ApCost { get; }
         public MethodInfo Range { get; }

@@ -33,10 +33,15 @@ namespace Underrail.Campaign.Tool
             };
             var works = Assembly.LoadFrom(Path.Combine(worksDir, "UnderRailWorks.dll"));
             var harmony = new HarmonyLib.Harmony("ctool.works-test");
-            // Works' log reads its ini with a .NET 10 String.Split overload .NET Framework lacks: its lines come here instead.
-            foreach (var name in new[] { "Write", "Always" })
-                harmony.Patch(works.GetType("UnderRailWorks.Internal.Log", true).GetMethod(name, A, null, new[] { typeof(string) }, null),
-                    prefix: new HarmonyLib.HarmonyMethod(typeof(WorksRuntimeTest).GetMethod(nameof(LogLine), A)));
+            // Works' log uses .NET 10 string overloads .NET Framework lacks (Split(char, options), TrimEnd(char)), and Harmony can't
+            // copy a body that calls them: every one-line log method (Log.Write / Always / Warn / Debug..., a mod's ModLog) is
+            // diverted here instead, before it reaches the line writer.
+            foreach (var type in new[] { works.GetType("UnderRailWorks.Internal.Log", true), works.GetType("UnderRailWorks.ModLog", true) })
+                foreach (var m in type.GetMethods(A).Where(m => m.DeclaringType == type && m.ReturnType == typeof(void) && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(string)))
+                {
+                    try { harmony.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(WorksRuntimeTest).GetMethod(nameof(LogLine), A))); }
+                    catch (Exception ex) { Console.WriteLine($"     (log {type.Name}.{m.Name} not diverted: {ex.GetBaseException().Message})"); }
+                }
             works.GetType("UnderRailWorks.Internal.ScriptTable", true).GetMethod("Install", A).Invoke(null, new object[] { harmony });
 
             // The mod as Works loads it: its ModInfo (id) and ModLog, then Load.
@@ -48,7 +53,7 @@ namespace Underrail.Campaign.Tool
             var logCtor = works.GetType("UnderRailWorks.ModLog", true).GetConstructors(A).First();
             worksMod.GetProperty("Log").SetValue(mod, logCtor.Invoke(logCtor.GetParameters().Select(p => p.ParameterType == typeof(string) ? (object)"CampaignRuntime" : null).ToArray()));
             try { worksMod.GetMethod("Load").Invoke(mod, null); Check(true, "CampaignRuntime's Load ran on the game's code (links found, patches installed)"); }
-            catch (Exception ex) { Check(false, "CampaignRuntime's Load: " + ex.GetBaseException().Message); return; }
+            catch (Exception ex) { Check(false, "CampaignRuntime's Load: " + ex.GetBaseException()); return; }
 
             var links = new ScriptLinks(game.Assembly, game.TypeForTag);
             var lookup = links.ScriptLookup;
@@ -90,6 +95,6 @@ namespace Underrail.Campaign.Tool
             Check(links.Buffs(character, "works_bike").Count == 0, "Campaign.Mount again: dismounted");
         }
 
-        private static bool LogLine(string line) { Console.WriteLine("     works: " + line); return false; }
+        private static bool LogLine(MethodBase __originalMethod, string __0) { Console.WriteLine($"     works {__originalMethod.Name}: {__0}"); return false; }
     }
 }

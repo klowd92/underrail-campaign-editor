@@ -21,8 +21,9 @@ namespace Underrail.Campaign.Core
 
         /// <summary>
         /// The game's own code to load as a library: underrail.exe when it is the original game, else the original kept beside it
-        /// as underrail.exe.backup. With UnderRailWorks installed, underrail.exe is Works' .NET 10 launcher (a native program,
-        /// which can't be loaded: BadImageFormatException); with UnderRailFixes 1.x it is the game patched to call UnderrailFix.
+        /// as underrail.exe.backup. UnderRailWorks leaves underrail.exe as it is since Dec 2026; Works 0.0.1 replaced it with its
+        /// .NET 10 launcher (a native program, which can't be loaded: BadImageFormatException); UnderRailFixes 1.x patched it to
+        /// call UnderrailFix.
         /// Both keep the original as underrail.exe.backup. Right after a game update (before the patcher runs again)
         /// underrail.exe is the new original and the backup the old one, so underrail.exe is preferred whenever it is the
         /// original. Null: no game here.
@@ -55,9 +56,11 @@ namespace Underrail.Campaign.Core
             return IndexOf(bytes, "UnderrailFix") < 0 && IndexOf(bytes, "UnderRailWorks") < 0;
         }
 
-        /// <summary>Whether UnderRailWorks is installed in the game folder (its runtime and the original kept as a backup).</summary>
+        /// <summary>Whether UnderRailWorks is installed in the game folder: its runtime and its .NET 10 launcher. Since Works'
+        /// "Mod Installation Method" (Dec 2026) underrail.exe stays the original and start files start the launcher; Works
+        /// 0.0.1 put the launcher in place of underrail.exe and kept the original as underrail.exe.backup. Both have these two.</summary>
         public static bool HasWorks(string dir)
-            => !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, "UnderRailWorks.dll")) && File.Exists(Path.Combine(dir, "underrail.exe.backup"));
+            => !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, "UnderRailWorks.dll")) && File.Exists(Path.Combine(dir, "UnderRailLauncher.exe"));
 
         private static int IndexOf(byte[] bytes, string ascii)
         {

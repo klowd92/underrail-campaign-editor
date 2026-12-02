@@ -1,33 +1,29 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Web.Script.Serialization;
+using Underrail.Campaign.Core;
 
 namespace Underrail.Campaign.Plugin
 {
-    /// <summary>A campaign quest from data\Quests\*.json (written by the editors; see Core's CampaignQuests).</summary>
+    /// <summary>A campaign quest from &lt;campaign&gt;\content\quests.json (UnderRailWorks' content-pack format, which Works reads
+    /// too), or from an older campaign's data\Quests\quests.json; read by the tools' own reader (Core's QuestFiles.cs).</summary>
     internal sealed class QuestFile
     {
-        public string Name, Group, Journal, File;
+        /// <summary>Name: as the quest file has it ("find_crate"); FullName: its name in the game ("mycampaign.find_crate").</summary>
+        public string Name, FullName, Group, Journal, File;
         public int ClassicXp, OddityXp;
 
         /// <summary>Every campaign's quests, in campaign order; a broken file is logged and skipped.</summary>
         public static List<QuestFile> All(Overlay overlay)
         {
             var result = new List<QuestFile>();
-            foreach (var file in overlay.FindAll("Quests", "*.json"))
+            foreach (var campaign in overlay.Campaigns)
             {
+                var file = CampaignQuests.SourceOf(campaign);
+                if (file == null) continue;
                 try
                 {
-                    foreach (var d in ((object[])new JavaScriptSerializer().DeserializeObject(System.IO.File.ReadAllText(file))).OfType<Dictionary<string, object>>())
-                    {
-                        string Text(string k) => d.TryGetValue(k, out var v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture).Trim() : "";
-                        int Number(string k) => d.TryGetValue(k, out var v) && v != null ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : 0;
-                        var q = new QuestFile { Name = Text("Name"), Group = Text("Group"), Journal = Text("Journal"), ClassicXp = Number("ClassicXp"), OddityXp = Number("OddityXp"), File = file };
-                        if (q.Name.Length > 0) result.Add(q);
-                    }
+                    foreach (var q in CampaignQuests.Load(campaign))
+                        result.Add(new QuestFile { Name = q.Name, FullName = CampaignQuests.GameName(campaign, q.Name), Group = q.Group, Journal = q.Journal, ClassicXp = q.ClassicXp, OddityXp = q.OddityXp, File = file });
                 }
                 catch (Exception ex)
                 {

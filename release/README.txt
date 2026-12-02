@@ -6,6 +6,11 @@ packaged as campaigns other players can install.
 
 Needs: Windows, and Underrail 1.3.x from Steam or GOG.
 
+Campaigns run with one of two loaders:
+  - BepInEx (brought and set up by the installer): the default.
+  - UnderRailWorks (github.com/Rhiyo/UnderRailWorks: the game on 64-bit .NET 10 with a mod framework), when it is
+    installed in the game. Then campaigns are Works mods in the game's Mods folder, and no BepInEx is set up.
+
 
 1. INSTALL
 ----------
@@ -28,6 +33,14 @@ It finds the game (Steam first, then GOG) and installs:
 
   The game's own files are never changed. The game started from Steam, GOG Galaxy or underrail.exe runs as before,
   without campaigns.
+
+  With UnderRailWorks installed in the game, instead of the game-folder part above:
+  - No BepInEx, campaign loader or shortcut: Works loads campaigns itself.
+  - The campaigns folder is the game's Mods folder (the Sample campaign in Mods\Sample), and CampaignRuntime goes
+    into Mods\CampaignRuntime: the Works mod that runs campaign items' scripts (buffs, mounts), weapon-bound abilities,
+    campaign icons and loot. It needs an UnderRailWorks build with named scripts (December 2026 or later); an older
+    Works says so on its Mods screen and doesn't load it.
+  - Start the game as usual; the main menu's Mods screen lists the campaigns.
 
 Game not found? Open PowerShell in this folder and run:
   powershell -ExecutionPolicy Bypass -File .\install.ps1 -GameDir "D:\Games\Underrail"
@@ -80,8 +93,9 @@ The game autosaves on every zone change: keep a copy of your saves while trying 
 -------------------
 
 In the editor, click Package (or run: ctool pack <campaign folder> <zip>). It checks the campaign and writes one zip.
-Players unzip it and double-click Install.cmd inside: it sets up BepInEx and copies the campaign in. They need only
-the game, not these tools.
+Players unzip it and double-click Install.cmd inside: it sets up BepInEx and copies the campaign in, or, when the
+game has UnderRailWorks, copies it into the Mods folder (with CampaignRuntime, when the campaign's items need it).
+They need only the game, not these tools.
 
 
 UNINSTALL
@@ -97,6 +111,8 @@ TROUBLE?
 --------
 
   - <game>\BepInEx\LogOutput.log shows what the campaign loader did ("Patched ..." lines, each campaign file loaded).
+  - With UnderRailWorks: its log in <game>\UnderRailWorks (CampaignRuntime's lines start "mods: CampaignRuntime:"),
+    and the Mods screen shows each campaign's problems.
   - docs\Manual.md is the full manual. Source code, issues and new versions:
     https://github.com/klowd92/underrail-campaign-editor
 

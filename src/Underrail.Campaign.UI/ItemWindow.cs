@@ -587,16 +587,17 @@ namespace Underrail.Campaign.UI
                 void Apply(ItemUse u) { item.Use = u; Changed(); }
                 if (use == null)
                 {
-                    usePanel.Children.Add(Dim(item.Capabilities.Count > 0 ? $"Its own uses: {string.Join(", ", item.Capabilities)} (the game's, kept)." : "It has no use."));
+                    usePanel.Children.Add(Dim(item.Capabilities.Count > 0 ? $"Its own uses: {string.Join(", ", item.Capabilities)} (the game's; a use you give it replaces them)." : "It has no use."));
                     if (mine())
                     {
                         var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-                        foreach (var (label, kind) in new[] { ("Give it a buff", CampaignScripts.Buff), ("Make it a vehicle key", CampaignScripts.Mount) })
+                        foreach (var (label, kind) in new[] { ("Make it run game jobs", (string)null), ("Give it a buff", CampaignScripts.Buff), ("Make it a vehicle key", CampaignScripts.Mount) })
                         {
                             var b = new Button { Content = label, Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 8, 0) };
-                            AutomationProperties.SetAutomationId(b, kind == CampaignScripts.Buff ? "AddBuffUse" : "AddMountUse");
+                            AutomationProperties.SetAutomationId(b, kind == null ? "AddJobsUse" : kind == CampaignScripts.Buff ? "AddBuffUse" : "AddMountUse");
                             b.Click += (s, e) =>
                             {
+                                if (kind == null) { Apply(new ItemUse { Title = "Using", Milliseconds = 1000 }); Fill(); return; }
                                 var code = id.Replace("-", "_");
                                 var u = new ItemUse { Title = kind == CampaignScripts.Buff ? "Using" : "Riding", Script = kind, Milliseconds = 1000,
                                     ActionPoints = kind == CampaignScripts.Buff ? 10 : 0, Consumed = kind == CampaignScripts.Buff };
@@ -611,7 +612,6 @@ namespace Underrail.Campaign.UI
                             line.Children.Add(b);
                         }
                         usePanel.Children.Add(line);
-                        usePanel.Children.Add(Dim("Uses that run the game's jobs (travel, give items, set a variable, start a dialog) are written in the campaign description (\"use\": { \"do\": [...] })."));
                     }
                 }
                 else
@@ -712,7 +712,71 @@ namespace Underrail.Campaign.UI
                     else if (use.Script != null)
                         usePanel.Children.Add(Dim($"Runs the game's script {use.Script}" + (use.Parameters.Count > 0 ? " (" + string.Join(", ", use.Parameters.Select(p => $"{p.Key} {p.Value}")) + ")" : "")));
                     else
-                        usePanel.Children.Add(Dim("Runs: " + string.Join("; ", use.Jobs.Select(j => new TriggerLogic(game).Describe(j))) + " (edit in the campaign description)."));
+                    {
+                        // The game's jobs, run in order.
+                        var logic = new TriggerLogic(game);
+                        usePanel.Children.Add(new TextBlock { Text = "Runs, in order", Margin = new Thickness(0, 8, 0, 2) });
+                        if (use.Jobs.Count == 0) usePanel.Children.Add(Dim("Nothing yet: add a job below."));
+                        foreach (var (job, k) in use.Jobs.Select((j, k) => (j, k)).ToList())
+                        {
+                            var remove = new Button { Content = "Remove", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(6, 0, 0, 0), IsEnabled = mine() };
+                            AutomationProperties.SetName(remove, $"Remove job {k}");
+                            remove.Click += (s, e) => { use.Jobs.RemoveAt(k); Apply(use); Fill(); };
+                            usePanel.Children.Add(Row($"{k + 1}. {logic.Describe(job)}", null, remove));
+                        }
+                        if (mine())
+                        {
+                            var kinds = new[] { "Set a variable to yes", "Set a variable to a number", "Give an item", "Travel to a zone", "Start a quest", "Complete a quest", "Fail a quest", "Start a dialog", "Heal" };
+                            var kindBox = new ComboBox { Width = 190, ItemsSource = kinds, SelectedIndex = 0 };
+                            var first = new TextBox { Width = 200 };
+                            var second = new TextBox { Width = 90 };
+                            AutomationProperties.SetAutomationId(kindBox, "JobKind");
+                            AutomationProperties.SetAutomationId(first, "JobFirst");
+                            AutomationProperties.SetAutomationId(second, "JobSecond");
+                            void Hints()
+                            {
+                                var k = kindBox.SelectedIndex;
+                                first.ToolTip = k <= 1 ? "The variable (context.my_var)" : k == 2 ? "The item: its name, path or code" : k == 3 ? "The zone (ctool zones lists them)" : k == 7 ? "The dialog (its path under Dialogs)" : k == 8 ? "Health to restore" : "The quest's name";
+                                second.ToolTip = k == 1 ? "The number" : k == 2 ? "How many" : k == 3 ? "The waypoint (Start)" : "(not used)";
+                                second.IsEnabled = k == 1 || k == 2 || k == 3;
+                            }
+                            kindBox.SelectionChanged += (s, e) => Hints();
+                            Hints();
+                            var add = new Button { Content = "Add job", Padding = new Thickness(12, 1, 12, 1), Margin = new Thickness(6, 0, 0, 0) };
+                            AutomationProperties.SetAutomationId(add, "AddJob");
+                            add.Click += (s, e) =>
+                            {
+                                var a = first.Text.Trim(); var b = second.Text.Trim();
+                                if (a.Length == 0) { Status("Fill in the first box (its tooltip says what goes there).", true); return; }
+                                string Var(string v) => v.StartsWith("context.", StringComparison.Ordinal) ? v : "context." + v;
+                                object job;
+                                switch (kindBox.SelectedIndex)
+                                {
+                                    case 0: job = logic.SetVariable(Var(a), true); break;
+                                    case 1:
+                                        if (!int.TryParse(b, out var number)) { Status("A whole number in the second box.", true); return; }
+                                        job = logic.SetVariable(Var(a), number); break;
+                                    case 2:
+                                        var given = catalog.Resolve(a) ?? catalog.All().FirstOrDefault(i => string.Equals(i.Name, a, StringComparison.OrdinalIgnoreCase));
+                                        if (given == null) { Status($"No item '{a}'.", true); return; }
+                                        job = logic.GiveItem(given.Path, int.TryParse(b, out var count) && count > 0 ? count : 1); break;
+                                    case 3: job = logic.TravelTo(a, b.Length > 0 ? b : "Start"); break;
+                                    case 4: job = logic.StartQuest(a); break;
+                                    case 5: job = logic.CompleteQuest(a); break;
+                                    case 6: job = logic.FailQuest(a); break;
+                                    case 7: job = logic.StartDialog(a, null, item.Name); break;
+                                    default:
+                                        if (!int.TryParse(a, out var health) || health <= 0) { Status("Health to restore: a whole number above 0.", true); return; }
+                                        job = logic.Heal(health); break;
+                                }
+                                use.Jobs.Add(job); Apply(use); Fill();
+                            };
+                            var addLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                            foreach (var c in new FrameworkElement[] { kindBox, new TextBlock { Width = 6 }, first, new TextBlock { Width = 6 }, second, add }) addLine.Children.Add(c);
+                            usePanel.Children.Add(addLine);
+                            usePanel.Children.Add(Dim("Hover the boxes for what goes in them. Quests are the campaign's (Quests window) or the game's; zones and dialogs by name."));
+                        }
+                    }
                     if (mine())
                     {
                         var remove = new Button { Content = "Remove the use", Padding = new Thickness(8, 1, 8, 1), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };

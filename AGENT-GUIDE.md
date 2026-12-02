@@ -41,7 +41,8 @@ ctool zones [filter] [--light]                        zones (with waypoints when
 ctool factions | ctool names                          factions; skills, attributes, genders, facings, comparisons, loot categories
 ctool check <campaign folder> [--requires <folder>]   the zone check alone (also notes containers, usable objects and talking NPCs walls
                                                       hide); pass the campaigns it builds on, or exits into their zones show as errors
-ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players (with BepInEx and Install.cmd: players run it)
+ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players (with BepInEx and Install.cmd: players run it;
+                                                                 under UnderRailWorks Install.cmd puts it in Mods, with CampaignRuntime when needed)
 ctool import <campaign folder> <manifest.json>        new art (ART-GUIDE.md)
 ```
 
@@ -124,7 +125,7 @@ A new zone:
 - **Connecting zones**: an exit is a rect on the edge (usually 1 tile deep, 2 to 3 wide) in a gap of the outer wall; it
   leads to a zone and a waypoint there (`arrive`). Put that waypoint 1 tile inside the other zone's matching exit, so walking
   back is natural. Every exit needs a way back.
-- **Editing an existing zone** (the game's, or a required campaign's): `{ "base": "my_zone", "exits": [...], "npcs": [...] }`
+- **Editing an existing zone** (the game's, or a required campaign's): `{ "base": "ce_hideout", "exits": [...], "npcs": [...] }`
   with the same lists (no size, floor). It is copied into your campaign. Use it for the way in from the game world.
   - The game loads each zone from the first campaign folder **by name** that has it: a copy of another campaign's zone
     is ignored when that campaign sorts first (Sample before StaticInTheDeep). Edit game zones, not another campaign's.
@@ -149,7 +150,7 @@ A new zone:
 - **Ways between zones** (as the game does it): exits (walk onto them); hatches; a dialog answer with `travel` (a ferryman, an
   elevator operator, a terminal you talk to: Core City's docks work this way); a trigger job `travel` (a collapsing floor, a
   scripted ride, a hidden passage). The way into the campaign from the game world is one of these added to an existing zone
-  (`"base": "my_zone"`). Elevators as objects and the train system: not yet.
+  (`"base": "ce_hideout"`). Elevators as objects and the train system: not yet.
 - **Doors and containers** (`ctool palette --kind door`, `--kind container`; not everything under `objects\\containers` is
   one, some crates are scenery) take more keys in `objects`:
   ```json
@@ -260,7 +261,11 @@ Variables are the game's: shared by every dialog and trigger, saved with the gam
 { "trade": true }                       open the NPC's store (it must be a merchant)   dialogs
 { "startDialog": "example\\guard", "with": "guard" }   a placed NPC of this zone starts talking   triggers
 { "travel": "ex_den", "waypoint": "from_tunnel" }  dialogs: takes the player; triggers: takes whoever entered
+{ "heal": 50 }                          heals whoever entered (or used the item)        triggers, item uses
+{ "setFaction": "hostile_faction", "of": "guard" }  a placed NPC of this zone joins a faction (ctool factions): a
+                                        hostile one makes it fight; without "of": whoever entered   triggers
 ```
+To turn an NPC hostile from a dialog: the dialog sets a variable, and a trigger with `"if"` on it runs `setFaction`. (Untried in the game.)
 
 ### items (new items)
 
@@ -300,16 +305,34 @@ Using an item (`"use"`): what happens when the player uses it from the inventory
          "icon": "Sprint", "fuel": "ex_fuel", "minutesPerFuel": 30,
          "effects": [ { "effect": "MMSE", "amount": 0.6 }, { "effect": "MSFE1", "skillName": "Stealth", "value": -50 } ] } }
 ```
-`do` takes the trigger jobs (set, startQuest, giveItem, travel, startDialog without "with"...). `buff`, `removeBuff` and `mount` are
+`do` takes the trigger jobs (set, startQuest, giveItem, travel, startDialog without "with", heal...). `buff`, `removeBuff` and `mount` are
 the campaign plugin's (players get it with the campaign): a buff is a status effect with the given effects; using the item
 again renews it (`"toggle": true`: switches it off). A mount changes the rider's look to a game body (`look`: the NPC
 studio's Look list; `power_suit` the Dreadnought, `v_xpbl_aegispatroller_ags` a jet ski rider), applies the effects while
 riding, uses up one `fuel` item per `minutesPerFuel` and gets off when the fuel runs out; using the key again gets off.
+A borrowed body has sprites only for some weapons (the jet ski rider: pistols, SMGs, assault rifles, shotguns, crossbows,
+knives, clubs, swords, spears; not heavy weapons, sniper rifles, sledgehammers): mounting with another weapon in hand is
+refused ("Put that weapon away to ride"); switching to one while riding draws the rider as nothing until switched back.
 `icon`: one of the game's named status icons (`Sprint`, `Status.DreadnoughtPiloting`) or an item (its icon); none: the item's.
 None of it has been tried in the game yet: say so.
 
 Abilities: `ctool abilities` lists those the game's equipment grants (Chainsaw, cleave, Sweep, Boom!...); `--all` adds the
-creatures' (ThreadBotFlamethrowerAttack: a flame cone). Those no game item grants are untried for the player: say so.
+creatures' (ThreadBotFlamethrowerAttack: a flame cone). A creature ability on a campaign **weapon** acts as a weapon attack
+(the campaign plugin): usable only while that weapon is in the active hand, with the weapon's AP cost and range, and for the
+flamethrower its damage (the first damage range). It is listed under "Gear", as the game's own item abilities. A flamethrower:
+`{ "id": "flamer", "like": "weapons\\xphw\\m60", "name": "Flamer", "damage": [ { "min": 25, "max": 40, "type": "Heat" } ],
+"actionPoints": 15, "range": 5, "abilities": [ "ThreadBotFlamethrowerAttack" ], "ownAttacks": false }` plus its icon (below).
+`"ownAttacks": false` turns off the weapon's own attacks (the M60's Attack, Burst, Aimed Shot, which fire bullets) while it is
+in the active hand: only its abilities fire it. The flame leaves from the character's hands (the robots' attack), not a barrel.
+
+Random loot: `"loot": [ { "category": "Tech", "weight": 3, "levels": [1, 30] } ]` adds the item to the game's random loot of that
+category (`ctool names` lists them: Tech, Firearms, MedicalDrugs, Food...) for loot of those levels; weights are relative to
+the category's other items (the game's mostly 1 to 10). Untried in the game. New crafting recipes: not possible (the game's
+blueprints are code).
+
+Named icons (top level, before items): `"icons": [ { "name": "ThreadBotFlamethrowerAttack", "picture": "flame.png" } ]`. An
+ability's icon is the named icon of its technical name (the robots' flamethrower has none in the game); status icons and items'
+`icon` may name them too.
 Effects: `ctool effects <word>` finds a kind by what it does (`ctool effects perception`, `night`, `movement`) and prints
 its numbers' names and the game's uses: `MBAFE` attribute (+/-), `MSFE1` skill, `DE1` night vision, `MMSE` movement speed
 (a fraction), `MMPE` movement points, `MAPE` action points, `MHF` health, `MDTM` damage taken by type, `I01` immunity,
@@ -328,6 +351,11 @@ impact speeds and on-hit effect names: `ctool hit-effects`. Items have codes `<c
 ```
 Start, complete and fail them with actions. A quest has no steps: track progress with variables, and say what changed in
 dialogs. The journal heading (`group`) is usually the place.
+Names: prefix them with your campaign (`ex_`), and never reuse a game quest's name (`ctool` and the package check list
+the game's) or one of a campaign you require. In the description name quests plainly (`"startQuest": "ex_rathounds"`):
+`ctool build` writes them into dialogs, triggers and items as the game knows them, `<campaign id lower-cased>.<name>`
+(`example.ex_rathounds`), which both loaders register. Don't rename the campaign folder (or mod.json's `id`) after
+building: the names would no longer match (rebuild).
 
 ### stores
 
@@ -353,8 +381,8 @@ verified in the game yet):
   the arrival waypoints outside every trigger rect.
 - **"Is this NPC dead?"**: there is no such condition. Give the NPC a worn unique item (the game doesn't let worn items be pickpocketed)
   and test `hasItem` where it matters; the player gets it only from the body.
-- **Making an NPC fight**: there's no action that turns an NPC hostile. The player can attack them; or put a `guarded`
-  area with the NPC's faction where the player must not go (a console), so stepping in starts the fight.
+- **Making an NPC fight**: a trigger's `setFaction` (with `of`) puts the NPC in a hostile faction (untried in the game);
+  or put a `guarded` area with the NPC's faction where the player must not go (a console), so stepping in starts the fight.
 - **Progress in the journal**: quests have no steps. To show progress, start and complete small quests for each step,
   or say it in dialogs.
 - **Endings**: one number variable (`ex_end`: 0 open, 1, 2, 3...) that every later dialog reads. Make sure no ending
@@ -376,7 +404,7 @@ verified in the game yet):
 
 - Logic is the game's building blocks above; no new kinds of behaviour, no new scripts. In particular: no condition on
   an NPC being alive, on what the player wears, or on an item being absent (`hasItem` only tests presence); no
-  action that turns an NPC hostile; no moving, adding or removing NPCs and objects during play (someone who "leaves" or
+  dialog action that turns an NPC hostile (use a trigger's `setFaction`); no moving, adding or removing NPCs and objects during play (someone who "leaves" or
   "comes back" in the story stays where they were placed: say it in dialogs); no timers; triggers and objects deal no
   damage (hazards such as gas are scenery and text).
 - New looks for NPCs and creatures: not yet (pick a game body). New floors, walls and objects: yes (ART-GUIDE.md).
@@ -393,6 +421,9 @@ verified in the game yet):
 
 Only with the person's go-ahead: it starts the game and drives the real mouse and keyboard.
 1. Install the campaign: build into `<game>\Campaigns\<Name>` (or unzip the package anywhere and run its `Install.cmd`).
+   With UnderRailWorks in the game (`ctool where` says so): `<game>\Mods\<Name>`, start the game as usual (no BepInEx
+   launcher), and read Works' log in `<game>\UnderRailWorks` instead of BepInEx's (CampaignRuntime's lines start
+   `mods: CampaignRuntime:`; it must be in `Mods\CampaignRuntime` when the campaign's items use buffs or mounts).
 2. **Back up** `Documents\My Games\Underrail\Saves\autosave` and `autosave (previous)`: the game autosaves on every zone change.
 3. Start `<game>\BepInEx.NET.Framework.Launcher.exe`. The screen must be awake ("Unable to create the graphics device" in
    `BepInEx\LogOutput.log` means it isn't). The log lists `Patched ...` (11 lines) and `Loading ...` for your files.

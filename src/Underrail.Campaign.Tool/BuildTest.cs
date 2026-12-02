@@ -17,10 +17,12 @@ namespace Underrail.Campaign.Tool
             var issues = new CampaignBuilder(game, campaign, new[] { sample }, s => { }).Build(CampaignBuilder.Load(example));
             foreach (var i in issues) Console.WriteLine("     " + i);
             Check(!issues.Any(i => i.Severity != Severity.Info), "the example builds with no errors or warnings");
+            Check(CampaignManifest.NeedsRuntime(campaign) && CampaignManifest.Read(campaign).TryGetValue("requires", out var req) && ((object[])req).Contains(CampaignManifest.RuntimeMod),
+                "the example's stim (a buff) uses a campaign script: its mod.json requires " + CampaignManifest.RuntimeMod);
 
             var catalog = ZoneDocument.Catalog(game, new[] { campaign, sample });
             var own = catalog.Where(z => z.Source == "Example").Select(z => z.Name).ToList();
-            Check(new[] { "ex_outpost", "ex_tunnel", "ex_den", "my_zone" }.All(own.Contains) && new World(game).ReadCampaignLocales(campaign).Count == 3,
+            Check(new[] { "ex_outpost", "ex_tunnel", "ex_den", "ce_hideout" }.All(own.Contains) && new World(game).ReadCampaignLocales(campaign).Count == 3,
                 $"zones: {string.Join(", ", own)}; 3 locales");
             var outpost = ZoneDocument.Open(game, catalog.First(z => z.Name == "ex_outpost" && z.Source == "Example"));
             var marta = Zones.LayerEntities(outpost.Layer, outpost.Area(0)).Cast<object>().Single(e => (string)e.Get("E2:N") == "Marta");
@@ -45,8 +47,12 @@ namespace Underrail.Campaign.Tool
                 && tunnel.Area(0).Prop("Triggers").Items().Count() == 3, "tunnel: 2 rathounds, 2 exits and a trigger");
             var dialog = DialogDocument.Open(game, Path.Combine(campaign, @"data\Dialogs\example\marta.udlg"));
             var words = dialog.Nodes().Where(n => n.Actions != null).SelectMany(n => n.Actions.Cast<object>()).Select(dialog.Logic.Describe).ToList();
-            Check(words.Contains("start quest ex_rathounds") && words.Contains("complete quest ex_rathounds") && words.Contains("start trading (the NPC's store)")
-                && dialog.Start.Next.Count == 3, $"Marta's dialog: 3 greetings, {words.Count} actions (quest, trade, reward)");
+            // The description names the quest plainly (ex_rathounds); the dialog names it as the game knows it (UnderRailWorks:
+            // <mod id lower-cased>.<name>, the plugin registers the same).
+            var questName = CampaignQuests.GameName(campaign, "ex_rathounds");
+            Check(questName == "example.ex_rathounds" && words.Contains("start quest " + questName) && words.Contains("complete quest " + questName)
+                && words.Contains("start trading (the NPC's store)") && dialog.Start.Next.Count == 3,
+                $"Marta's dialog: 3 greetings, {words.Count} actions (quest {questName}, trade, reward)");
             Check(CampaignQuests.Load(campaign).Single().Name == "ex_rathounds" && StoreDocument.Open(game, StoreDocument.CampaignFile(campaign, "ex_marta")).Shipments.Count == 2,
                 "quest and store (2 shipments)");
 

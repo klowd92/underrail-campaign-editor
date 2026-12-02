@@ -156,6 +156,11 @@ namespace Underrail.Campaign.Tool
             flamer2.SpecialAttack = "incendiaryBlob"; flamer2.SpreadAngle = 50;
             CampaignItems.Save(game, campaign, "flamer2", flamer2);
             var flamerBack = ItemDefinition.Open(game, CampaignItems.File(campaign, "flamer2"));
+            // A named icon for the ability (the plugin adds the campaign's icon set to the game's).
+            CampaignIcons.Add(game, campaign, "ThreadBotFlamethrowerAttack", picture);
+            var abilityIcon = CampaignItems.IconPicture(game, new[] { campaign }, "ThreadBotFlamethrowerAttack");
+            Check(abilityIcon != null && abilityIcon.Pixels.Count(p => p >> 24 != 0) > 100 && CampaignIcons.Read(game, campaign).ContainsKey("ThreadBotFlamethrowerAttack"),
+                "a named icon for the flamethrower ability, in the campaign's icon set and read back as a picture");
             Check(flamerBack.Abilities.Contains("ThreadBotFlamethrowerAttack") && flamerBack.Describe().Any(l => l.Contains("Flamethrower"))
                 && flamerBack.SpecialAttack == "incendiaryBlob" && flamerBack.SpreadAngle == 50,
                 $"a weapon granting the robots' flamethrower, firing the traps' incendiary blob, spread 50 degrees, saved and read back (attacks: {string.Join(", ", ItemDefinition.WeaponAttacks(game))})");
@@ -172,6 +177,15 @@ namespace Underrail.Campaign.Tool
             var radioUse = ItemDefinition.Open(game, CampaignItems.File(campaign, "radio")).Use;
             Check(radioUse != null && radioUse.Title == "Calling" && radioUse.Jobs.Count == 2 && radioUse.ActionPoints == 5 && radioUse.Milliseconds == 2000 && radioUse.Script == null,
                 "a radio whose use sets a variable and gives credits (two jobs in the game's job list), saved and read back: " + ItemDefinition.Open(game, CampaignItems.File(campaign, "radio")).Describe().Last());
+
+            // The game's heal and faction jobs: a medkit's use, a faction change described.
+            var medkit = CampaignItems.Make(game, campaign, "medkit", @"devices\compass", "Field Medkit");
+            medkit.Use = new ItemUse { Title = "Patching up", ActionPoints = 10, Consumed = true, Jobs = { logicJobs.Heal(40) } };
+            CampaignItems.Save(game, campaign, "medkit", medkit);
+            var medkitUse = ItemDefinition.Open(game, CampaignItems.File(campaign, "medkit")).Use;
+            var faction = logicJobs.SetFaction("hostile", Guid.NewGuid());
+            Check(medkitUse != null && logicJobs.Describe(medkitUse.Jobs.Single()) == "heal 40" && logicJobs.Describe(faction).Contains("faction to hostile"),
+                $"the game's jobs: {logicJobs.Describe(medkitUse?.Jobs.Single())}; {logicJobs.Describe(faction)}");
 
             // The description.
             var json = Path.Combine(campaign, "items.json");
@@ -193,7 +207,7 @@ namespace Underrail.Campaign.Tool
             var uses = Build(@"{ ""id"": ""stim"", ""like"": ""Health Hypo"", ""name"": ""Swift Stim"",
                   ""use"": { ""title"": ""Injecting"", ""ap"": 10, ""consumed"": true, ""buff"": { ""code"": ""swift"", ""name"": ""Swift"", ""minutes"": 10,
                     ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.3 }, { ""effect"": ""MBAFE"", ""baseAbilityName"": ""Agility"", ""value"": 2 } ] } } },
-                { ""id"": ""fuel"", ""like"": ""Fusion Cell"", ""name"": ""Bike Fuel"" },
+                { ""id"": ""fuel"", ""like"": ""Fusion Cell"", ""name"": ""Bike Fuel"", ""loot"": [ { ""category"": ""Tech"", ""weight"": 5, ""levels"": [1, 20] } ] },
                 { ""id"": ""bike_key"", ""like"": ""devices\\compass"", ""name"": ""Bike Key"",
                   ""use"": { ""title"": ""Riding"", ""ap"": 0, ""seconds"": 1, ""mount"": { ""code"": ""bike"", ""name"": ""Riding the Junk Bike"", ""look"": ""v_xpbl_aegispatroller_ags"",
                     ""icon"": ""Sprint"", ""fuel"": ""fuel"", ""minutesPerFuel"": 30, ""effects"": [ { ""effect"": ""MMSE"", ""amount"": 0.6 }, { ""effect"": ""MSFE1"", ""skillName"": ""Stealth"", ""value"": -50 } ] } } }");
@@ -201,6 +215,7 @@ namespace Underrail.Campaign.Tool
             var keyUse = uses != null ? null : ItemDefinition.Open(game, CampaignItems.File(campaign, "bike_key")).Use;
             Check(stimUse != null && stimUse.Script == CampaignScripts.Buff && (int)stimUse.Parameters[CampaignScripts.Minutes] == 10 && stimUse.Consumed
                 && StaticEffects.Words(stimUse.Parameters["effect1"]) == "Agility increased by 2"
+                && ItemDefinition.Open(game, CampaignItems.File(campaign, "fuel")).Loot.Single().ToString() == "Tech:5:1:20"
                 && keyUse != null && keyUse.Script == CampaignScripts.Mount && (string)keyUse.Parameters[CampaignScripts.Look] == "v_xpbl_aegispatroller_ags"
                 && (string)keyUse.Parameters[CampaignScripts.Fuel] == "itemtest_fuel" && (int)keyUse.Parameters[CampaignScripts.MinutesPerFuel] == 30 && keyUse.Parameters.ContainsKey("effect1"),
                 "built from a description: a stim (buff: +30% speed, +2 Agility for 10 minutes, used up) and a bike key (mount: a jet ski rider's look, 30 minutes per fuel item, faster, louder)"
@@ -236,6 +251,8 @@ namespace Underrail.Campaign.Tool
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""abilities"": [ ""FlyLikeABird"" ] }", "items[0].abilities[0]", "an unknown ability"),
                 (@"{ ""id"": ""x"", ""like"": ""weapons\\steelcrowbar"", ""name"": ""X"", ""specialAttack"": ""laserShow"" }", "items[0]", "an unknown weapon attack"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""title"": ""Y"" } }", "items[0].use", "a use that does nothing"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""loot"": [ { ""category"": ""Treasure"" } ] }", "items[0].loot[0].category", "an unknown loot category"),
+                (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""do"": [ { ""setFaction"": ""pirates_of_nowhere"" } ] } }", "items[0].use.do[0].setFaction", "an unknown faction"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""look"": ""unicorn"" } } }", "items[0].use.mount.look", "a look the game doesn't have"),
                 (@"{ ""id"": ""x"", ""like"": ""devices\\compass"", ""name"": ""X"", ""use"": { ""mount"": { ""code"": ""b"", ""name"": ""B"", ""fuel"": ""Fusion Cell"" } } }", "items[0].use.mount.minutesPerFuel", "fuel without minutes"),
                 (@"{ ""id"": ""x"", ""like"": ""armor\\jkktacticalvest"", ""name"": ""X"", ""resistances"": [ { ""type"": ""Heat"", ""percent"": 2 } ] }", "items[0].resistances[0].percent", "a resistance above 100%"),
@@ -244,6 +261,8 @@ namespace Underrail.Campaign.Tool
                 var error = Build(spec);
                 Check(error != null && error.StartsWith(where), $"refused {what}: {error}");
             }
+            // Its items use campaign scripts (the stim's buff, the bike's mount): under UnderRailWorks it needs CampaignRuntime.
+            Check(CampaignManifest.NeedsRuntime(campaign), "items with campaign scripts: mod.json will require " + CampaignManifest.RuntimeMod);
         }
     }
 }

@@ -27,9 +27,9 @@ namespace Underrail.Campaign.Tool
                 foreach (var n in names.Select(Convert.ToString))
                 {
                     var near = Path.Combine(campaigns, n);
-                    var inGame = Path.Combine(game.GameDirectory, "Campaigns", n);
-                    var found = Directory.Exists(near) ? near : Directory.Exists(inGame) ? inGame : null;
-                    if (found == null) { Console.WriteLine($"ERROR in the description: requires '{n}': no such campaign next to this one or in {Path.Combine(game.GameDirectory, "Campaigns")}"); return 3; }
+                    var inGame = CampaignLocations.Find(game.GameDirectory, n);
+                    var found = Directory.Exists(near) ? near : inGame;
+                    if (found == null) { Console.WriteLine($"ERROR in the description: requires '{n}': no such campaign next to this one or in {string.Join(" or ", CampaignLocations.Roots(game.GameDirectory))}"); return 3; }
                     if (!requires.Any(r => string.Equals(Path.GetFullPath(r).TrimEnd('\\'), found, StringComparison.OrdinalIgnoreCase))) requires.Add(found);
                 }
             }

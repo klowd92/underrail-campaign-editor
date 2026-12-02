@@ -39,6 +39,7 @@ Building a campaign from a description (AGENT-GUIDE.md):
   ctool factions                 faction ids
   ctool names                    skills, attributes, genders, facings, comparisons, loot categories the description accepts
   ctool pack <campaign folder> <out.zip> [--requires <folder>]...   package for players
+  ctool manifest <campaign folder> [--requires <folder>]...   write or complete its mod.json (UnderRailWorks loads it by it)
 
 The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool where` shows it. Paths are Windows paths.";
 
@@ -48,7 +49,10 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
             if (args[0] == "where")
             {
                 // Before loading the game: where it was found, and every place looked at.
-                Console.WriteLine("game: " + (GameLocator.Find() ?? "not found (set UNDERRAIL_DIR)"));
+                var found = GameLocator.Find();
+                Console.WriteLine("game: " + (found ?? "not found (set UNDERRAIL_DIR)"));
+                if (found != null)
+                    Console.WriteLine("code: " + System.IO.Path.GetFileName(GameLocator.GameExe(found)) + (GameLocator.HasWorks(found) ? " (UnderRailWorks is installed)" : ""));
                 Console.WriteLine("Steam libraries: " + string.Join("; ", GameLocator.SteamLibraries().DefaultIfEmpty("none")));
                 foreach (var c in GameLocator.Candidates().Where(c => !string.IsNullOrEmpty(c)))
                     Console.WriteLine($"  {(GameLocator.IsGameDirectory(c) ? "found " : "      ")} {c}");
@@ -65,6 +69,16 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
                     case "sample":
                         SampleCampaign.Build(game, args[1]);
                         return 0;
+                    case "manifest":
+                    {
+                        // ctool manifest <campaign folder> [--requires <campaign folder>]...: writes or completes its mod.json
+                        // (UnderRailWorks loads the campaign as a mod by it); keys already there are kept.
+                        var requires = args.Select((a, i) => (a, i)).Where(x => x.a == "--requires" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList();
+                        var file = CampaignManifest.Ensure(args[1], requires);
+                        foreach (var p in CampaignManifest.Problems(args[1])) Console.WriteLine("ERROR mod.json: " + p);
+                        Console.WriteLine(System.IO.File.ReadAllText(file).TrimEnd());
+                        return CampaignManifest.Problems(args[1]).Count == 0 ? 0 : 1;
+                    }
                     case "render":
                         Render.Run(game, args.Skip(1).ToArray());
                         return 0;
@@ -162,6 +176,10 @@ The game folder: UNDERRAIL_DIR, else Steam (all libraries), else GOG; `ctool whe
                     case "quest-ingame":
                         QuestTest.PrepareInGame(game, args[1], args[2], args[3]);
                         return 0;
+                    case "works-test":
+                        // ctool works-test <folder with UnderRailWorks.dll and FNA.dll> <CampaignRuntime.dll>
+                        WorksRuntimeTest.Run(game, args[1], args[2]);
+                        return Environment.ExitCode;
                     case "quest-test":
                         QuestTest.Run(game, args[1]);
                         return Environment.ExitCode;

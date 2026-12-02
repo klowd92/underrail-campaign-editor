@@ -38,6 +38,51 @@ function Find-UnderrailGame([string]$GameDir) {
     return $found
 }
 
+# UnderRailWorks is installed (Works in <game>\UnderRailWorks with its start files; or, earlier, its runtime and launcher
+# in the game folder itself). Then a campaign is a Works mod
+# (Mods\<id>, by its mod.json) and BepInEx isn't used: the game starts Works itself (start files since Dec 2026; Works 0.0.1
+# replaced underrail.exe with its launcher), and the campaign plugin's BepInEx launcher has no part in that.
+function Test-Works([string]$game) {
+    (Test-Path (Join-Path $game 'UnderRailWorks\UnderRailWorks.dll')) -or (Test-Path (Join-Path $game 'UnderRailWorks.Start.dll')) -or
+        ((Test-Path (Join-Path $game 'UnderRailWorks.dll')) -and (Test-Path (Join-Path $game 'UnderRailLauncher.exe')))
+}
+
+# A campaign's UnderRailWorks mod id: its mod.json's "id", else the folder name.
+function Get-CampaignId([string]$campaign) {
+    $manifest = Join-Path $campaign 'mod.json'
+    if (Test-Path $manifest) {
+        try { $id = (Get-Content $manifest -Raw | ConvertFrom-Json).id; if ($id) { return [string]$id } } catch { }
+    }
+    return Split-Path -Leaf $campaign
+}
+
+# A minimal mod.json for a campaign packaged before campaigns had one (UnderRailWorks loads a mod folder by it).
+function Add-CampaignManifest([string]$campaign) {
+    $manifest = Join-Path $campaign 'mod.json'
+    if (Test-Path $manifest) { return }
+    $name = Split-Path -Leaf $campaign
+    $id = ($name -replace '[^A-Za-z0-9._-]', ''); if (-not $id) { $id = 'Campaign' }
+    $json = "{`r`n  ""id"": ""$id"",`r`n  ""name"": ""$name"",`r`n  ""version"": ""1.0.0"",`r`n  ""works"": ""0.0.1-dev"",`r`n  ""description"": ""A campaign for UnderRail, made with the UnderRail campaign editor.""`r`n}`r`n"
+    [IO.File]::WriteAllText($manifest, $json, (New-Object Text.UTF8Encoding $false))
+}
+
+# The CampaignRuntime mod (campaign scripts, weapon-bound abilities, icons, loot under UnderRailWorks) from a folder with
+# CampaignRuntime.dll and mod.json into the game's Mods\CampaignRuntime. An installed one with a newer version is kept
+# (the same mod serves every campaign). Returns what it did.
+function Install-CampaignRuntime([string]$game, [string]$from) {
+    if (-not $from -or -not (Test-Path (Join-Path $from 'CampaignRuntime.dll')) -or -not (Test-Path (Join-Path $from 'mod.json'))) { return 'CampaignRuntime: none to install' }
+    $to = Join-Path $game 'Mods\CampaignRuntime'
+    $ours = [version](Get-Content (Join-Path $from 'mod.json') -Raw | ConvertFrom-Json).version
+    if (Test-Path (Join-Path $to 'mod.json')) {
+        try { $theirs = [version](Get-Content (Join-Path $to 'mod.json') -Raw | ConvertFrom-Json).version } catch { $theirs = $null }
+        if ($theirs -and $theirs -gt $ours) { return "CampaignRuntime: $theirs is installed (newer than $ours), kept" }
+    }
+    New-Item -ItemType Directory -Force $to | Out-Null
+    foreach ($f in 'CampaignRuntime.dll', 'mod.json') { Copy-Item (Join-Path $from $f) $to -Force }
+    Unblock-Tree $to
+    return "CampaignRuntime: $ours (Mods\CampaignRuntime)"
+}
+
 function Assert-GameClosed {
     if (Get-Process -Name 'BepInEx.NET.Framework.Launcher', 'underrail' -ErrorAction SilentlyContinue) { throw 'Underrail is running: close it first.' }
 }

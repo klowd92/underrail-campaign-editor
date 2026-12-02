@@ -108,8 +108,8 @@ namespace Underrail.Campaign.Npcs
         {
             var saved = File.Exists(SettingsFile) ? File.ReadAllText(SettingsFile).Trim() : null;
             if (!string.IsNullOrEmpty(saved) && Directory.Exists(saved)) return saved;
-            var root = Path.Combine(_game.GameDirectory, "Campaigns");
-            return (Directory.Exists(root) ? Directory.GetDirectories(root).OrderBy(d => d).FirstOrDefault() : null) ?? Path.Combine(root, "MyCampaign");
+            // Campaigns\ (the campaign plugin), or Mods\ when UnderRailWorks is installed.
+            return CampaignLocations.All(_game.GameDirectory).FirstOrDefault() ?? Path.Combine(CampaignLocations.Root(_game.GameDirectory), "MyCampaign");
         }
 
         private string _openCampaign;

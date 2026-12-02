@@ -134,9 +134,9 @@ namespace Underrail.Campaign.Editor
             var saved = File.Exists(SettingsFile) ? File.ReadAllText(SettingsFile).Trim() : null;
             if (!string.IsNullOrEmpty(saved) && Directory.Exists(saved))
                 return saved;
-            var root = System.IO.Path.Combine(_game.GameDirectory, "Campaigns");
-            var existing = Directory.Exists(root) ? Directory.GetDirectories(root).OrderBy(d => d).FirstOrDefault() : null;
-            return existing ?? System.IO.Path.Combine(root, "MyCampaign");
+            // Campaigns\ (the campaign plugin), or Mods\ when UnderRailWorks is installed.
+            return CampaignLocations.All(_game.GameDirectory).FirstOrDefault()
+                ?? System.IO.Path.Combine(CampaignLocations.Root(_game.GameDirectory), "MyCampaign");
         }
 
         /// <summary>

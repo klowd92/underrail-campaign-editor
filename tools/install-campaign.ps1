@@ -1,6 +1,7 @@
 # Installs a packaged campaign (ctool pack / the Package button put this script in every campaign zip as install\install-campaign.ps1;
 # players double-click Install.cmd next to it). It finds the game (Steam or GOG), sets up BepInEx if it's missing, points BepInEx
 # at underrail.exe, copies the campaign loader and the campaign, and makes the "Launch UnderRail (with campaigns)" shortcuts.
+# With UnderRailWorks installed in the game, the campaign goes into Mods\<id> instead (Works loads it; no BepInEx).
 #   Install.cmd                       install
 #   Install.cmd -GameDir "D:\Games\Underrail"   when the game isn't found
 #   Install.cmd -Remove               remove this zip's campaigns (BepInEx and the loader stay for other campaigns)
@@ -15,6 +16,38 @@ try {
     Assert-GameClosed
     $campaigns = @(Get-ChildItem (Join-Path $package 'Campaigns') -Directory)
     if ($campaigns.Count -eq 0) { throw "No campaign in $package\Campaigns: unzip the whole package first." }
+
+    if (Test-Works $game) {
+        # UnderRailWorks: each campaign is a mod in Mods\<id>; the game starts as usual and Works' Mods screen lists it.
+        foreach ($c in $campaigns) {
+            $id = Get-CampaignId $c.FullName
+            $to = Join-Path $game "Mods\$id"
+            if ($Remove) {
+                Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $to
+                Write-Host "Removed the campaign $id. Saves made while playing it need it installed."
+                continue
+            }
+            if (Test-Path $to) { Remove-Item -Recurse -Force $to }
+            New-Item -ItemType Directory -Force (Join-Path $game 'Mods') | Out-Null
+            Copy-Item $c.FullName $to -Recurse
+            Add-CampaignManifest $to
+            Unblock-Tree $to
+            Write-Host "Campaign: $id (an UnderRailWorks mod, in Mods\$id)"
+        }
+        if ($Remove) { exit 0 }
+        # The campaign scripts' mod, when the zip has it (its items use them): kept if a newer one is installed.
+        Write-Host (Install-CampaignRuntime $game (Join-Path $package 'Mods\CampaignRuntime'))
+        $requires = Join-Path $PSScriptRoot 'requires.txt'
+        if (Test-Path $requires) {
+            foreach ($r in Get-Content $requires | Where-Object { $_ }) {
+                if (-not (Test-Path (Join-Path $game "Mods\$r"))) { Write-Warning "This campaign needs the campaign '$r' too: install it as well." }
+            }
+        }
+        Write-Host ''
+        Write-Host 'Done. UnderRailWorks is installed in this game, so the campaign is a mod: start the game as usual (Steam, GOG'
+        Write-Host 'Galaxy or underrail.exe); the main menu''s Mods screen lists it and switches it on and off. No BepInEx needed.'
+        exit 0
+    }
 
     if ($Remove) {
         foreach ($c in $campaigns) {

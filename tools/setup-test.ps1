@@ -88,7 +88,47 @@ Check (-not (Test-Path "$fresh\BepInEx.NET.Framework.Launcher.exe") -and -not (T
 $msg = Remove-AddedBepInEx $old
 Check ((Test-Path "$old\BepInEx.NET.Framework.Launcher.exe") -and $msg -match 'not installed by these tools') 'remove BepInEx: one the installer did not add is kept'
 
-# 7. No game.
+# 7. UnderRailWorks installed: the campaign becomes a Works mod in Mods\<id>; no BepInEx, loader or shortcut. The package
+# here gets a CampaignRuntime (as a zip of a campaign whose items need it carries one).
+New-Item -ItemType Directory -Force (Join-Path $package 'Mods\CampaignRuntime') | Out-Null
+Set-Content (Join-Path $package 'Mods\CampaignRuntime\CampaignRuntime.dll') 'runtime 1.1.0'
+Set-Content (Join-Path $package 'Mods\CampaignRuntime\mod.json') '{ "id": "CampaignRuntime", "version": "1.1.0", "works": "0.0.1-dev" }'
+$works = New-Game 'works'      # Works' layout: <game>\UnderRailWorks and the start files beside the original underrail.exe
+New-Item -ItemType Directory "$works\UnderRailWorks" | Out-Null
+Set-Content "$works\UnderRailWorks\UnderRailWorks.dll" 'works'; Set-Content "$works\UnderRailWorks.Start.dll" 'start file'; Set-Content "$works\underrail.exe.config" 'start file'
+$id = Get-CampaignId (Join-Path $package "Campaigns\$campaign")
+$r = Run $works
+Check ($r.Code -eq 0 -and (Test-Path "$works\Mods\$id\data") -and (Test-Path "$works\Mods\$id\mod.json") -and (Test-Path "$works\Mods\$id\content\quests.json")) "Works: the campaign is the mod Mods\$id (data, content, mod.json)"
+Check (-not (Test-Path "$works\BepInEx") -and -not (Test-Path "$works\BepInEx.NET.Framework.Launcher.exe") -and -not (Test-Path "$works\Campaigns") -and -not (Test-Path "$works\Launch UnderRail (with campaigns).lnk")) 'Works: no BepInEx, campaign loader, Campaigns folder or shortcut'
+Check ($r.Out -match 'Mods screen' -and $r.Out -match "needs the campaign") 'Works: says to start the game as usual; warns about the required campaign'
+$streams = Get-Item "$works\Mods\$id\mod.json" -Stream * | Where-Object Stream -eq 'Zone.Identifier'
+Check (-not $streams) 'Works: copied files carry no "from the internet" mark'
+# A campaign zip made before campaigns had a mod.json: the installer writes a minimal one.
+$older = Join-Path $Scratch 'older-package'
+Copy-Item -Recurse $package $older
+Remove-Item (Join-Path $older "Campaigns\$campaign\mod.json")
+$out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $older 'install\install-campaign.ps1') -GameDir $works 2>&1 | Out-String
+$made = Get-Content -Raw "$works\Mods\$campaign\mod.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
+Check ($LASTEXITCODE -eq 0 -and $made.id -eq ($campaign -replace '[^A-Za-z0-9._-]', '') -and $made.works -eq '0.0.1-dev' -and $made.version -eq '1.0.0') 'Works: an older zip without mod.json gets a minimal one'
+Check ((Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 1.1.0') 'Works: the bundled CampaignRuntime installed into Mods\CampaignRuntime'
+Set-Content "$works\Mods\CampaignRuntime\mod.json" '{ "id": "CampaignRuntime", "version": "9.0.0", "works": "0.0.1-dev" }'
+Set-Content "$works\Mods\CampaignRuntime\CampaignRuntime.dll" 'runtime 9.0.0'
+$r = Run $works
+Check ($r.Code -eq 0 -and (Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 9.0.0' -and $r.Out -match 'newer') 'Works: a newer installed CampaignRuntime is kept'
+# Earlier layouts count too: Works' files in the game folder itself (as in early Dec 2026) ...
+$worksRoot = New-Game 'works-root'
+Set-Content "$worksRoot\UnderRailWorks.dll" 'works'; Set-Content "$worksRoot\UnderRailLauncher.exe" 'launcher'
+$r = Run $worksRoot
+Check ($r.Code -eq 0 -and (Test-Path "$worksRoot\Mods\$id\mod.json") -and -not (Test-Path "$worksRoot\BepInEx")) "Works' files in the game folder itself: also a Works mod in Mods\$id"
+# ... and Works 0.0.1's (the launcher as underrail.exe, the original kept as underrail.exe.backup).
+$works001 = New-Game 'works-0.0.1'
+Set-Content "$works001\underrail.exe.backup" 'the original'; Set-Content "$works001\UnderRailWorks.dll" 'works'; Set-Content "$works001\UnderRailLauncher.exe" 'launcher'
+$r = Run $works001
+Check ($r.Code -eq 0 -and (Test-Path "$works001\Mods\$id\mod.json") -and -not (Test-Path "$works001\BepInEx")) "Works 0.0.1's layout: also a Works mod in Mods\$id"
+$r = Run $works @('-Remove')
+Check ($r.Code -eq 0 -and -not (Test-Path "$works\Mods\$id")) 'Works: -Remove deletes Mods\<id>'
+
+# 8. No game.
 $r = Run (Join-Path $Scratch 'package')
 Check ($r.Code -ne 0 -and $r.Out -match 'No underrail.exe') 'a folder without underrail.exe is refused'
 

@@ -29,6 +29,25 @@ namespace Underrail.Campaign.Tool
             var back = CampaignQuests.Load(campaign);
             Check(back.Count == 2 && back[0].Name == "test_findRing" && back[0].ClassicXp == 750 && back[0].OddityXp == 2 && back[0].Journal == quests[0].Journal
                 && back[1].Group == "Test campaign", "quest file saved and read back");
+            var written = File.ReadAllText(CampaignQuests.FileOf(campaign));
+            Check(CampaignQuests.FileOf(campaign).EndsWith(@"\content\quests.json") && written.TrimStart().StartsWith("{") && written.Contains("\"quests\": [")
+                && written.Contains("{\"id\": \"test_findRing\", \"group\": \"Test campaign\", \"xp\": 750, \"oddityXp\": 2, \"text\": "),
+                "written as an UnderRailWorks content pack (content\\quests.json: id, group, xp, oddityXp, text)");
+
+            // A campaign from before the content-pack format: its old file is read, and saving moves it.
+            var old = campaign + "_old";
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(CampaignQuests.LegacyFileOf(old)));
+            File.WriteAllText(CampaignQuests.LegacyFileOf(old), "[\r\n  {\"Name\": \"old_quest\", \"Group\": \"Old\", \"ClassicXp\": 50, \"OddityXp\": 1, \"Journal\": \"Do the old thing.\"}\r\n]\r\n");
+            var oldBack = CampaignQuests.Load(old);
+            Check(CampaignQuests.SourceOf(old) == CampaignQuests.LegacyFileOf(old) && oldBack.Count == 1 && oldBack[0].Name == "old_quest" && oldBack[0].ClassicXp == 50
+                && oldBack[0].OddityXp == 1 && oldBack[0].Journal == "Do the old thing.", "an old campaign's data\\Quests\\quests.json is read");
+            CampaignQuests.Save(old, oldBack);
+            Check(!File.Exists(CampaignQuests.LegacyFileOf(old)) && !Directory.Exists(Path.GetDirectoryName(CampaignQuests.LegacyFileOf(old)))
+                && CampaignQuests.SourceOf(old) == CampaignQuests.FileOf(old) && CampaignQuests.Load(old).Single().Name == "old_quest",
+                "saving moves it to content\\quests.json (the old file and its empty folder removed)");
+            Check(CampaignQuests.Parse("{ \"text\": { \"quests/x\": \"y\" } }").Count == 0, "a content pack without quests has none");
+            Directory.Delete(old, true);
 
             bool Refused(params Quest[] list) { try { CampaignQuests.Save(campaign + "_bad", list); return false; } catch (ArgumentException) { return true; } }
             Check(Refused(new Quest { Name = "two words", Journal = "x" }) && Refused(new Quest { Name = "noText" })
@@ -37,9 +56,12 @@ namespace Underrail.Campaign.Tool
 
             var gameQuests = CampaignQuests.GameQuests(game);
             var names = CampaignQuests.Names(game, campaign);
-            Check(gameQuests.Count > 250 && gameQuests.ContainsKey("DutyCalls") && names.Take(2).SequenceEqual(new[] { "test_findRing", "test_payDebt" })
-                && CampaignQuests.Exists(game, campaign, "dutycalls") && !CampaignQuests.Exists(game, campaign, "nope"),
-                $"{gameQuests.Count} game quests; pickers list the campaign's first");
+            var id = CampaignQuests.ModIdOf(campaign).ToLowerInvariant();
+            Check(gameQuests.Count > 250 && gameQuests.ContainsKey("DutyCalls") && names.Take(2).SequenceEqual(new[] { id + ".test_findRing", id + ".test_payDebt" })
+                && CampaignQuests.Exists(game, campaign, "dutycalls") && !CampaignQuests.Exists(game, campaign, "nope")
+                && CampaignQuests.Exists(game, campaign, "test_findRing") && CampaignQuests.IsPlainName(campaign, "test_findRing") && !CampaignQuests.IsPlainName(campaign, id + ".test_findRing")
+                && CampaignQuests.Resolve(new[] { campaign }, "TEST_FINDRING") == id + ".test_findRing" && CampaignQuests.Resolve(new[] { campaign }, "DutyCalls") == "DutyCalls",
+                $"{gameQuests.Count} game quests; pickers list the campaign's first by their names in the game ({id}.test_findRing: mod id lower-cased, the quest's own case); plain names still count; Resolve turns a plain one into the full name, a game quest's stays");
 
             // As the plugin does it: the quest type (real names), its lookup, the static dictionary, the constructor.
             const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -47,13 +69,19 @@ namespace Underrail.Campaign.Tool
             var questType = types.Single(t => new[] { "Name", "Group", "DisplayText", "ClassicExperience", "OddityExperience" }.All(p => t.GetProperty(p) != null));
             var lookup = types.SelectMany(t => t.GetMethods(all)).Single(m => m.ReturnType == questType && m.GetParameters().Select(x => x.ParameterType).SequenceEqual(new[] { typeof(string) }));
             var dictionary = (IDictionary)lookup.DeclaringType.GetFields(all).Single(f => f.FieldType == typeof(Dictionary<,>).MakeGenericType(typeof(string), questType)).GetValue(null);
+            // As the plugin does it: by its name in the game, and by its plain name for campaigns made before.
             var q0 = back[0];
-            dictionary[q0.Name.ToLowerInvariant()] = questType.GetConstructor(new[] { typeof(string), typeof(string), typeof(int), typeof(int), typeof(string) })
-                .Invoke(new object[] { q0.Group, q0.Name, q0.ClassicXp, q0.OddityXp, q0.Journal });
-            var found = lookup.Invoke(null, new object[] { "TEST_FINDRING" });
-            Check(found != null && (string)found.Prop("Name") == "test_findRing" && (string)found.Prop("Group") == "Test campaign"
-                && (int)found.Prop("ClassicExperience") == 750 && (int)found.Prop("OddityExperience") == 2 && (string)found.Prop("DisplayText") == q0.Journal,
-                "registered as the plugin does; the game's lookup finds it (any case) with name, group, experience, text");
+            var full = CampaignQuests.GameName(campaign, q0.Name);
+            var make = questType.GetConstructor(new[] { typeof(string), typeof(string), typeof(int), typeof(int), typeof(string) });
+            dictionary[full.ToLowerInvariant()] = make.Invoke(new object[] { q0.Group, full, q0.ClassicXp, q0.OddityXp, q0.Journal });
+            dictionary[q0.Name.ToLowerInvariant()] = make.Invoke(new object[] { q0.Group, q0.Name, q0.ClassicXp, q0.OddityXp, q0.Journal });
+            var found = lookup.Invoke(null, new object[] { full.ToUpperInvariant() });
+            var plainFound = lookup.Invoke(null, new object[] { "TEST_FINDRING" });
+            Check(found != null && (string)found.Prop("Name") == full && (string)found.Prop("Group") == "Test campaign"
+                && (int)found.Prop("ClassicExperience") == 750 && (int)found.Prop("OddityExperience") == 2 && (string)found.Prop("DisplayText") == q0.Journal
+                && plainFound != null && (string)plainFound.Prop("Name") == "test_findRing",
+                $"registered as the plugin does: the game's lookup finds {full} (any case, a '.' in the name) with name, group, experience, text; and the plain name");
+            dictionary.Remove(full.ToLowerInvariant());
             dictionary.Remove(q0.Name.ToLowerInvariant());
 
             // Dialog actions.

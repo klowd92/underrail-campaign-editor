@@ -28,7 +28,7 @@ namespace Underrail.Campaign.Core
     {
         private static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM", [".item"] = "I", [".store"] = "S1",
+            [".uz"] = "Z", [".uzl"] = "ZL", [".udlg"] = "DM", [".char"] = "CD", [".upeb"] = "EB", [".mu"] = "MU", [".world"] = "WM", [".item"] = "I", [".store"] = "S1", [".iconset"] = "ISD",
         };
 
         private readonly GameRuntime _game;
@@ -84,12 +84,35 @@ namespace Underrail.Campaign.Core
             }
 
             // Quests.
+            // CampaignRuntime: bundled for UnderRailWorks players when the items need it.
+            if (NeedsWorksRuntime && WorksModBundle.Find() == null)
+                Add(Severity.Warning, CampaignManifest.FileName, $"its items need the {CampaignManifest.RuntimeMod} mod under UnderRailWorks, and no build of it was found to put in the zip (install the tools with it, or build src\\Underrail.Campaign.Works): UnderRailWorks players would have to install it themselves");
+
+            // mod.json (UnderRailWorks): written when packaging if missing; one that's there must load.
+            foreach (var problem in CampaignManifest.Problems(_campaign)) Add(Severity.Error, CampaignManifest.FileName, problem);
+
+            var questFile = CampaignQuests.SourceOf(_campaign) is string qf ? Rel(qf) : CampaignQuests.RelativeFile;
             try
             {
+                var gameQuests = CampaignQuests.GameQuests(_game);
                 foreach (var q in CampaignQuests.Load(_campaign))
-                    if (CampaignQuests.Problem(q) is string p) Add(Severity.Error, CampaignQuests.RelativeFile, p);
+                {
+                    if (CampaignQuests.Problem(q) is string p) Add(Severity.Error, questFile, p);
+                    else if (gameQuests.ContainsKey(q.Name))
+                        Add(Severity.Warning, questFile, $"quest {q.Name} has the name of one of the game's quests: the campaign plugin replaces the game's; under UnderRailWorks your dialogs and triggers naming {q.Name} act on the game's quest (Works stores yours as <mod id>.{q.Name} and warns)");
+                }
+                // Under UnderRailWorks a plain quest name in game data means the mod quest with that id, the later campaign's when
+                // two define it: a campaign built on another must not reuse its quest ids.
+                foreach (var other in _requires)
+                {
+                    var theirs = new HashSet<string>(CampaignQuests.Load(other).Select(q => q.Name), StringComparer.OrdinalIgnoreCase);
+                    foreach (var q in CampaignQuests.Load(_campaign).Where(q => theirs.Contains(q.Name)))
+                        Add(Severity.Warning, questFile, $"quest {q.Name} is also a quest of {Path.GetFileName(other)}, which this campaign requires: under UnderRailWorks dialogs and triggers naming {q.Name} act on one of them only (the later in the load order); give it another name");
+                }
+                if (CampaignQuests.SourceOf(_campaign) == CampaignQuests.LegacyFileOf(_campaign))
+                    Add(Severity.Warning, questFile, $"the old quest file: open the Quests window and save (or ctool build) to move them to {CampaignQuests.RelativeFile}, which UnderRailWorks reads too");
             }
-            catch (Exception ex) { Add(Severity.Error, CampaignQuests.RelativeFile, "can't be read: " + ex.Message); }
+            catch (Exception ex) { Add(Severity.Error, questFile, "can't be read: " + ex.Message); }
 
             // Zones: the zone check, and copies of the game's zones.
             var catalog = ZoneDocument.Catalog(_game, new[] { _campaign }.Concat(_requires));
@@ -131,10 +154,14 @@ namespace Underrail.Campaign.Core
                     var tag = doc.Logic.TagOf(a);
                     if ((tag == "SQA" || tag == "C33" || tag == "C34") && !new[] { _campaign }.Concat(_requires).Any(c => CampaignQuests.Exists(_game, c, a.Get(tag + ":QN") as string)))
                         Add(Severity.Error, Rel(f), $"{doc.Logic.Describe(a)}: no such quest (add it in the Quests window)");
+                    else if ((tag == "SQA" || tag == "C33" || tag == "C34") && a.Get(tag + ":QN") is string plainQuest && CampaignQuests.IsPlainName(_campaign, plainQuest))
+                        Add(Severity.Info, Rel(f), $"{doc.Logic.Describe(a)}: names the campaign's quest by its plain name; {CampaignQuests.GameName(_campaign, plainQuest)} is safer (UnderRailWorks' advice: a plain name that is also a game quest's acts on the game's). Pick it again in the dialog editor to change it");
                     if (tag == "ZTA" && !zoneNames.Contains(a.Get("ZTA:D")?.Get("LR:LI") as string ?? ""))
                         Add(Severity.Error, Rel(f), $"{doc.Logic.Describe(a)}: no such zone");
                 }
             }
+
+            CheckIcons(Add);
 
             // NPC palette items name their definitions.
             var blueprints = Path.Combine(data, @"Meta\Playfield\Blueprints\Locale\Custom");
@@ -147,6 +174,18 @@ namespace Underrail.Campaign.Core
                         Add(Severity.Error, Rel(f), $"NPC palette item without its definition ({Characters.DefinitionName(campaignOfItem, id)}.char)");
                 }
             return issues;
+        }
+
+        /// <summary>The campaign's named icons: each picture there.</summary>
+        private void CheckIcons(Action<Severity, string, string> add)
+        {
+            try
+            {
+                foreach (var kv in CampaignIcons.Read(_game, _campaign))
+                    if (CampaignItems.IconPicture(_game, new[] { _campaign }.Concat(_requires), kv.Key) == null)
+                        add(Severity.Error, CampaignIcons.RelativeFile, $"icon {kv.Key}: its picture isn't there");
+            }
+            catch (Exception ex) { add(Severity.Error, CampaignIcons.RelativeFile, "can't be read: " + Inner(ex).Message); }
         }
 
         /// <summary>A campaign item: an icon the game can find, a code no other item has.</summary>
@@ -163,17 +202,24 @@ namespace Underrail.Campaign.Core
 
         /// <summary>Writes the zip: Campaigns\&lt;name&gt;\..., the plugin dll, INSTALL.txt, Install.cmd and install\ (scripts,
         /// requires.txt, BepInEx from <paramref name="bepinexDir"/> or <see cref="BepInExBundle.Find"/>).</summary>
-        public void Write(string zipPath, string pluginDll, string bepinexDir = null)
+        /// <summary>Whether this campaign, or a campaign it requires, needs the CampaignRuntime mod under UnderRailWorks.</summary>
+        public bool NeedsWorksRuntime => new[] { _campaign }.Concat(_requires).Any(CampaignManifest.NeedsRuntime);
+
+        public void Write(string zipPath, string pluginDll, string bepinexDir = null, string worksModDir = null)
         {
+            // CampaignRuntime for UnderRailWorks players, when the campaign's items need it (Install.cmd installs it into Mods).
+            worksModDir = NeedsWorksRuntime ? worksModDir ?? WorksModBundle.Find() : null;
+            if (worksModDir != null && !WorksModBundle.IsBundle(worksModDir)) throw new FileNotFoundException("Not a CampaignRuntime build (CampaignRuntime.dll and mod.json): " + worksModDir);
             if (!File.Exists(pluginDll)) throw new FileNotFoundException("The plugin isn't built or installed.", pluginDll);
             bepinexDir = bepinexDir ?? BepInExBundle.Find();
             if (!BepInExBundle.IsBundle(bepinexDir))
                 throw new FileNotFoundException("The bundled BepInEx is missing: reinstall the tools (tools\\install.ps1), or run tools\\get-bepinex.ps1 in a source copy.");
             if (File.Exists(zipPath)) File.Delete(zipPath);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipPath)));
+            CampaignManifest.Ensure(_campaign, _requires);     // the zip installs as an UnderRailWorks mod too
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
-                foreach (var f in Directory.GetFiles(Path.Combine(_campaign, "data"), "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                foreach (var f in CampaignFiles(_campaign))
                 {
                     var bytes = File.ReadAllBytes(f);
                     if (f.EndsWith(".udlg", StringComparison.OrdinalIgnoreCase)) bytes = Unpacked(bytes);
@@ -183,6 +229,9 @@ namespace Underrail.Campaign.Core
                 Entry(zip, "INSTALL.txt", Encoding.UTF8.GetBytes(InstallNote()));
                 Entry(zip, "Install.cmd", Encoding.ASCII.GetBytes(InstallCmd));
                 foreach (var script in new[] { "UnderrailSetup.ps1", "install-campaign.ps1" }) Entry(zip, @"install\" + script, Resource(script));
+                if (worksModDir != null)
+                    foreach (var f in new[] { "CampaignRuntime.dll", "mod.json" })
+                        Entry(zip, $@"Mods\{CampaignManifest.RuntimeMod}\{f}", File.ReadAllBytes(Path.Combine(worksModDir, f)));
                 if (_requires.Count > 0) Entry(zip, @"install\requires.txt", Encoding.UTF8.GetBytes(string.Join("\r\n", Requires) + "\r\n"));
                 var bundle = Path.GetFullPath(bepinexDir).TrimEnd('\\');
                 foreach (var f in Directory.GetFiles(bundle, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
@@ -210,6 +259,11 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        /// <summary>INSTALL.txt's "by hand" line for UnderRailWorks: the bundled CampaignRuntime too, when there is one.</summary>
+        private string RuntimeHint => NeedsWorksRuntime
+            ? ", and Mods\\CampaignRuntime too (the campaign's item scripts;\nkeep an installed one if it is newer)"
+            : "";
+
         public string InstallNote() => $@"{Name}: a campaign for Underrail
 =====================================
 
@@ -227,6 +281,10 @@ Install
 {(_requires.Count == 0 ? "" : "   It needs these campaigns installed too: " + string.Join(", ", Requires) + ".\n")}3. Start the game with ""Launch UnderRail (with campaigns)"". Steam, GOG Galaxy and underrail.exe start it without campaigns.
    BepInEx\LogOutput.log lists what the loader found (""Patched ..."", ""Quest ..."", ""Loading ..."").
 
+With UnderRailWorks (github.com/Rhiyo/UnderRailWorks) installed in the game, Install.cmd puts the campaign in
+Mods\<its id> instead, as a Works mod: no BepInEx and no shortcut. Start the game as usual; the main menu's Mods screen
+lists the campaign. By hand: copy Campaigns\{Name} of this zip to the game's Mods folder{RuntimeHint}.
+
 By hand instead: copy install\bepinex\* into the game folder (skip if BepInEx is there), set the line above in
 BepInEx\config\BepInEx.cfg, copy the Campaigns and BepInEx folders of this zip into the game folder, and start
 BepInEx.NET.Framework.Launcher.exe.
@@ -242,6 +300,21 @@ A fan-made campaign, made with the unofficial Underrail campaign tools. Not affi
 Stygian Software. Underrail and its content are © Stygian Software; this package holds no game files and needs your own
 copy of the game. Back up your saves. Use at your own risk.
 ";
+
+        /// <summary>What a campaign is made of, as the loaders read it: data\ (laid over the game's), content\ (content packs:
+        /// quests) and mod.json (UnderRailWorks' description of the campaign as a mod).</summary>
+        public static IEnumerable<string> CampaignFiles(string campaign)
+        {
+            var files = new List<string>();
+            foreach (var folder in new[] { "data", "content" })
+            {
+                var dir = Path.Combine(campaign, folder);
+                if (Directory.Exists(dir)) files.AddRange(Directory.GetFiles(dir, "*", SearchOption.AllDirectories));
+            }
+            var mod = Path.Combine(campaign, "mod.json");
+            if (File.Exists(mod)) files.Add(mod);
+            return files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
+        }
 
         // ----- Internals -----
 
@@ -282,6 +355,30 @@ namespace Underrail.Campaign.Core
 {
     /// <summary>The BepInEx that packaged campaigns carry (tools\bepinex.txt): bepinex\ next to the installed tools, or a source
     /// copy's out\bepinex (tools\get-bepinex.ps1).</summary>
+    /// <summary>
+    /// The CampaignRuntime mod for UnderRailWorks (src/Underrail.Campaign.Works) to put into campaign zips: the installed tools'
+    /// works\CampaignRuntime (install.ps1 puts it there), else a source build's bin\Release\CampaignRuntime.
+    /// </summary>
+    public static class WorksModBundle
+    {
+        public const string Folder = @"works\CampaignRuntime";
+
+        public static string Find()
+        {
+            var dir = AppDomain.CurrentDomain.BaseDirectory;
+            var installed = Path.Combine(dir, Folder);
+            if (IsBundle(installed)) return installed;
+            for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
+            {
+                var built = Path.Combine(d.FullName, @"src\Underrail.Campaign.Works\bin\Release\CampaignRuntime");
+                if (IsBundle(built)) return built;
+            }
+            return null;
+        }
+
+        public static bool IsBundle(string dir) => dir != null && File.Exists(Path.Combine(dir, "CampaignRuntime.dll")) && File.Exists(Path.Combine(dir, "mod.json"));
+    }
+
     public static class BepInExBundle
     {
         public static string Find()

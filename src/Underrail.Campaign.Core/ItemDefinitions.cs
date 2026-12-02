@@ -29,6 +29,20 @@ namespace Underrail.Campaign.Core
         public Dictionary<string, object> Parameters = new Dictionary<string, object>();
     }
 
+    /// <summary>A loot table entry for a campaign item: the category, its weight among the category's items (the game's are 1 to
+    /// 300; most 1 to 10), and the levels of the loot it appears in.</summary>
+    public sealed class ItemLoot
+    {
+        public string Category;
+        public int Weight = 3, MinLevel = 0, MaxLevel = int.MaxValue;
+        public override string ToString() => $"{Category}:{Weight}:{MinLevel}:{MaxLevel}";
+
+        public static List<ItemLoot> Parse(string text)
+            => (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(e => e.Split(':')).Where(p => p.Length == 4)
+                .Select(p => new ItemLoot { Category = p[0], Weight = int.Parse(p[1], CultureInfo.InvariantCulture), MinLevel = int.Parse(p[2], CultureInfo.InvariantCulture), MaxLevel = int.Parse(p[3], CultureInfo.InvariantCulture) })
+                .ToList();
+    }
+
     /// <summary>Armor's resistance to a damage type: a threshold (taken off each hit) and a percent (0..1) of the rest.</summary>
     public sealed class ItemResistance
     {
@@ -333,6 +347,51 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        // ----- Random loot (the campaign plugin adds the item to the game's loot tables) -----
+
+        public const string LootProperty = "CampaignLoot";
+
+        /// <summary>The loot categories (the game's ItemRange: Tech, Firearms, MedicalDrugs...) the item is rolled in, with a weight
+        /// and the levels it appears at; stored as text in the definition's properties ("Tech:3:1:30;...").</summary>
+        public List<ItemLoot> Loot
+        {
+            get
+            {
+                var text = PropertyList().Cast<object>().Where(p => (string)p.Prop("Name") == LootProperty).Select(p => p.Prop("Value") as string).FirstOrDefault();
+                return ItemLoot.Parse(text);
+            }
+            set
+            {
+                var props = PropertyList();
+                foreach (var p in props.Cast<object>().Where(p => (string)p.Prop("Name") == LootProperty).ToList()) props.Remove(p);
+                if (value == null || value.Count == 0) return;
+                var ranges = LootCategories(Game);
+                foreach (var l in value)
+                    if (!ranges.Contains(l.Category, StringComparer.OrdinalIgnoreCase)) throw new ArgumentException($"no loot category '{l.Category}' (one of {string.Join(", ", ranges)})");
+                var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+                prop.SetProp("Name", LootProperty);
+                prop.SetProp("Value", string.Join(";", value.Select(l => l.ToString())));
+                props.Add(prop);
+            }
+        }
+
+        /// <summary>A campaign flag in the definition's properties (true sets it, false removes it).</summary>
+        public void SetFlag(string name, bool on)
+        {
+            var props = PropertyList();
+            foreach (var p in props.Cast<object>().Where(p => (string)p.Prop("Name") == name).ToList()) props.Remove(p);
+            if (!on) return;
+            var prop = Activator.CreateInstance(Game.TypeForTag("P"));
+            prop.SetProp("Name", name);
+            prop.SetProp("Value", true);
+            props.Add(prop);
+        }
+
+        public bool HasFlag(string name) => PropertyList().Cast<object>().Any(p => (string)p.Prop("Name") == name && p.Prop("Value") is bool b && b);
+
+        /// <summary>The game's loot categories (the real enum ItemRange of the item range generator IRG).</summary>
+        public static string[] LootCategories(GameRuntime game) => Enum.GetNames(Data.Field(game.TypeForTag("IRG"), "IRG:IR").FieldType);
+
         /// <summary>The names of the capabilities every item has (I:CS: a bolt's shot, ammo's reload, a consumable's use).</summary>
         public List<string> Capabilities
             => ((IEnumerable)Definition.Get("I:CS") ?? new object[0]).Cast<object>().Select(r => r.Get("CR:CFTN") as string).Where(n => n != null).ToList();
@@ -457,6 +516,8 @@ namespace Underrail.Campaign.Core
                 lines.Add($"armor: resistances {(r.Count == 0 ? "none" : string.Join(", ", r))}; penalty {(ArmorPenalty * 100).ToString("0.#", CultureInfo.InvariantCulture)}%; strength {ArmorStrength}");
             }
             foreach (var e in Effects) lines.Add("when equipped: " + e);
+            if (HasFlag(CampaignScripts.OwnAttacksOff)) lines.Add("own attacks off: only the abilities it grants fire it");
+            foreach (var l in Loot) lines.Add($"random loot: {l.Category}, weight {l.Weight}, levels {l.MinLevel}-{(l.MaxLevel == int.MaxValue ? "any" : l.MaxLevel.ToString())}");
             if (Use is ItemUse use)
                 lines.Add($"use: \"{use.Title}\" ({use.ActionPoints} AP, {use.Milliseconds / 1000.0:0.#} s{(use.Consumed ? ", used up" : "")}) → "
                     + (use.Script != null ? $"script {use.Script}" + (use.Parameters.Count > 0 ? " (" + string.Join(", ", use.Parameters.Select(p => $"{p.Key} {p.Value}")) + ")" : "")
@@ -559,16 +620,20 @@ namespace Underrail.Campaign.Core
         /// written as a 35×35 texture with the picture at 1,1 as the game's icon sheets lay them out. Returns the icon name.</summary>
         public static string SaveIcon(string campaignFolder, string id, string pictureFile)
         {
-            var source = CampaignAssets.LoadImage(pictureFile);
-            var icon = FitIcon(source);
+            SaveIconTexture(IconFile(campaignFolder, id), pictureFile);
+            return IconName(Campaign(campaignFolder), id);
+        }
+
+        /// <summary>A picture fitted into 33×33, written as a one-icon sheet (35×35, the picture at 1,1).</summary>
+        internal static void SaveIconTexture(string file, string pictureFile)
+        {
+            var icon = FitIcon(CampaignAssets.LoadImage(pictureFile));
             var sheet = new uint[(IconSize + 2) * (IconSize + 2)];
             for (int y = 0; y < IconSize; y++)
                 for (int x = 0; x < IconSize; x++)
                     sheet[(y + 1) * (IconSize + 2) + x + 1] = icon[y * IconSize + x];
-            var file = IconFile(campaignFolder, id);
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             Xnb.WriteTexture(file, IconSize + 2, IconSize + 2, sheet);
-            return IconName(Campaign(campaignFolder), id);
         }
 
         /// <summary>A picture fitted into 33×33 premultiplied pixels: box-filtered when shrinking, nearest when enlarging (pixel art).</summary>
@@ -634,6 +699,14 @@ namespace Underrail.Campaign.Core
         public static Texture IconPicture(GameRuntime game, IEnumerable<string> campaignFolders, string icon)
         {
             if (string.IsNullOrEmpty(icon)) return null;
+            foreach (var campaignFolder in campaignFolders ?? Enumerable.Empty<string>())
+                if (CampaignIcons.Read(game, campaignFolder).TryGetValue(icon, out var own))
+                {
+                    var layer = ((IEnumerable)own.Get("ID:P")).Cast<object>().FirstOrDefault();
+                    var point = layer == null ? default(Microsoft.Xna.Framework.Point) : (Microsoft.Xna.Framework.Point)layer.Get("IPD:P");
+                    var cell = layer == null ? null : Cell(game, campaignFolders, "icons\\" + layer.Get("IPD:TN") + ".xnb", point.X + point.Y * 10);
+                    return cell == null ? null : new Texture { Width = IconSize, Height = IconSize, Pixels = cell };
+                }
             if (NamedIcons(game).TryGetValue(icon, out var layers))
             {
                 var picture = new Texture { Width = IconSize, Height = IconSize, Pixels = new uint[IconSize * IconSize] };
@@ -722,6 +795,62 @@ namespace Underrail.Campaign.Core
                     result[g.Key] = g.Select(x => x.item).Distinct().OrderBy(n => n).ToList();
                 return HitEffectCache[game.DataDirectory] = result;
             }
+        }
+    }
+}
+
+namespace Underrail.Campaign.Core
+{
+    /// <summary>
+    /// A campaign's named icons: data\icons\campaign.iconset (the game's icon set format, ISD: entries ID with ID:N name, ID:S
+    /// size, ID:P layers IPD: IPD:TN texture under data\Icons, IPD:P cell, IPD:A alpha), one picture each in
+    /// data\icons\Custom\&lt;campaign&gt;\named\&lt;name&gt;.xnb. The plugin adds them to the game's icon set, so an ability's technical
+    /// name ("ThreadBotFlamethrowerAttack") or a status icon gets a picture.
+    /// </summary>
+    public static class CampaignIcons
+    {
+        public const string RelativeFile = @"data\icons\campaign.iconset";
+
+        public static string File(string campaignFolder) => Path.Combine(campaignFolder, RelativeFile);
+
+        /// <summary>The campaign's named icons (name → its entry), empty when it has none.</summary>
+        public static Dictionary<string, object> Read(GameRuntime game, string campaignFolder)
+        {
+            var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            var file = File(campaignFolder);
+            if (!System.IO.File.Exists(file)) return result;
+            foreach (var e in ((IEnumerable)game.Read(file, "ISD").Get("ISD:I") ?? new object[0]).Cast<object>())
+                if (e.Get("ID:N") is string n) result[n] = e;
+            return result;
+        }
+
+        /// <summary>Adds (or replaces) a named icon from a picture (fitted into 33×33).</summary>
+        public static void Add(GameRuntime game, string campaignFolder, string name, string pictureFile)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '\\', '/', ':', '*', '?', '"', '<', '>', '|' }) >= 0 && !name.Contains(":"))
+                throw new ArgumentException($"icon name '{name}'");
+            var safe = new string(name.Select(c => char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.' ? c : '_').ToArray());
+            var texture = $@"Custom\{CampaignItems.Campaign(campaignFolder)}\named\{safe}";
+            CampaignItems.SaveIconTexture(Path.Combine(campaignFolder, @"data\icons", texture + ".xnb"), pictureFile);
+
+            // The game's own icon set gives the types: its root, an entry with one layer, cloned and changed.
+            var gameSet = game.Read(Path.Combine(game.DataDirectory, @"Icons\Icons.iconSet"), "ISD");
+            var template = ((IEnumerable)gameSet.Get("ISD:I")).Cast<object>().First(e => ((IEnumerable)e.Get("ID:P")).Cast<object>().Count() == 1);
+            var entry = game.Clone(template, "ID");
+            entry.Set("ID:N", name);
+            var layer = ((IEnumerable)entry.Get("ID:P")).Cast<object>().Single();
+            layer.Set("IPD:TN", texture);
+            layer.Set("IPD:P", new Microsoft.Xna.Framework.Point(0, 0));
+            layer.Set("IPD:A", 1f);
+
+            var file = File(campaignFolder);
+            var set = System.IO.File.Exists(file) ? game.Read(file, "ISD") : game.Clone(gameSet, "ISD");
+            var list = (IList)set.Get("ISD:I");
+            if (!System.IO.File.Exists(file)) list.Clear();
+            foreach (var old in list.Cast<object>().Where(e => string.Equals(e.Get("ID:N") as string, name, StringComparison.OrdinalIgnoreCase)).ToList()) list.Remove(old);
+            list.Add(entry);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            game.Write(file, "ISD", set, compressed: true);
         }
     }
 }

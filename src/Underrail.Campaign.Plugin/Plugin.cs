@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -7,6 +8,7 @@ using BepInEx;
 using BepInEx.Logging;
 using BepInEx.NET.Common;
 using HarmonyLib;
+using Underrail.Campaign.Runtime;
 
 namespace Underrail.Campaign.Plugin
 {
@@ -84,9 +86,11 @@ namespace Underrail.Campaign.Plugin
             try
             {
                 var links = new Underrail.Campaign.Core.ScriptLinks(assembly, Game.Tag);
-                CampaignScriptHost.Install(links);
+                Log.LogInfo($"Campaign script links: messages through {links.ShowMessage.DeclaringType.Name}.{links.ShowMessage.Name}, active weapon {links.ActiveWeapon.DeclaringType.Name}.{links.ActiveWeapon.Name}");
+                PluginScripts.Install(links);
                 Patch("named scripts", () => links.ScriptLookup, prefix: nameof(Patches.EnsureScripts));
-                Patch("status effect actions", () => links.StatusActions, prefix: nameof(Patches.RunStatusAction));
+                // Status effects' Campaign.* actions, weapon-bound abilities, campaign icons and loot: shared with the Works mod.
+                CampaignRuntime.Install(links, HarmonyInstance, new PluginHost());
             }
             catch (Exception ex)
             {
@@ -166,11 +170,14 @@ namespace Underrail.Campaign.Plugin
                 var make = quest.GetConstructor(new[] { typeof(string), typeof(string), typeof(int), typeof(int), typeof(string) });
                 foreach (var q in QuestFile.All(CampaignPlugin.Overlay))
                 {
-                    var key = q.Name.ToLowerInvariant();
-                    var replaces = dictionary.Contains(key);
-                    // The game's constructor: (group, name, classic experience, oddity experience, text).
-                    dictionary[key] = make.Invoke(new object[] { q.Group, q.Name, q.ClassicXp, q.OddityXp, q.Journal });
-                    CampaignPlugin.Logger.LogInfo($"Quest {q.Name} from {q.File}{(replaces ? " (replaces the game's)" : "")}");
+                    // Its name in the game (<mod id>.<name>, as UnderRailWorks stores it), and its plain name for campaigns made before
+                    // Dec 2026, unless that is a game quest's or an earlier campaign's (then data naming it acts on that one, as under
+                    // Works). The game's constructor: (group, name, classic experience, oddity experience, text).
+                    dictionary[q.FullName.ToLowerInvariant()] = make.Invoke(new object[] { q.Group, q.FullName, q.ClassicXp, q.OddityXp, q.Journal });
+                    var plain = q.Name.ToLowerInvariant();
+                    var aliased = !dictionary.Contains(plain);
+                    if (aliased) dictionary[plain] = make.Invoke(new object[] { q.Group, q.Name, q.ClassicXp, q.OddityXp, q.Journal });
+                    CampaignPlugin.Logger.LogInfo($"Quest {q.FullName}{(aliased ? $" (and {q.Name})" : $" ({q.Name} is another quest's: data naming it acts on that one)")} from {q.File}");
                 }
             }
             catch (Exception ex)
@@ -191,7 +198,8 @@ namespace Underrail.Campaign.Plugin
                 int count = 0;
                 foreach (var q in QuestFile.All(CampaignPlugin.Overlay))
                 {
-                    texts[q.Name.ToLowerInvariant()] = q.Journal;
+                    texts[q.FullName.ToLowerInvariant()] = q.Journal;
+                    if (!texts.ContainsKey(q.Name.ToLowerInvariant())) texts[q.Name.ToLowerInvariant()] = q.Journal;     // the plain name's (not a game quest's text)
                     count++;
                 }
                 if (count > 0) CampaignPlugin.Logger.LogInfo($"Added {count} campaign quest journal texts");
@@ -202,16 +210,7 @@ namespace Underrail.Campaign.Plugin
             }
         }
 
-        internal static void EnsureScripts(MethodBase __originalMethod) => CampaignScriptHost.EnsureScripts(__originalMethod);
-
-        /// <summary>A status effect's action named Campaign.* (a campaign buff's expiry or removal) runs the campaign script; the
-        /// game's own action types are looked up as before.</summary>
-        internal static bool RunStatusAction(object __instance, string __0, object __1)
-        {
-            if (string.IsNullOrEmpty(__0) || !__0.StartsWith(Underrail.Campaign.Core.CampaignScripts.Prefix, StringComparison.Ordinal)) return true;
-            CampaignScriptHost.RunStatusAction(__instance, __0, __1);
-            return false;
-        }
+        internal static void EnsureScripts(MethodBase __originalMethod) => PluginScripts.EnsureScripts(__originalMethod);
 
         internal static void RedirectFirstArgument(ref string __0) => __0 = Redirect(__0);
 

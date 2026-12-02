@@ -130,6 +130,13 @@ namespace Underrail.Campaign.Core
 
         /// <summary>Takes whoever entered to a zone, arriving at a waypoint (ZTJ, the job the game's scripted events use; its
         /// destination is an LR, like exits and the dialog action ZTA).</summary>
+        /// <summary>Heals the one the job acts on (the trigger's enterer, the item's user) by an amount of health (the game's HJ).</summary>
+        public object Heal(int amount) => Job("HJ", j => j.Set("HJ:A", amount));
+
+        /// <summary>Changes a character's faction (the game's CSFJ: a placed NPC by entity id, else the one the job acts on), e.g.
+        /// to a hostile faction so the NPC fights.</summary>
+        public object SetFaction(string faction, Guid? npc) => Job("CSFJ", j => { j.Set("CSFJ:TF", faction); if (npc != null) j.Set("CSFJ:I", npc); });
+
         public object TravelTo(string zone, string waypoint) => Job("ZTJ", j => j.Set("ZTJ:D", Activator.CreateInstance(_game.TypeForTag("LR"), zone, waypoint)));
 
         /// <summary>Gives the player <paramref name="count"/> of the item at a library path (data\Rules\Items\&lt;path&gt;.item), as
@@ -176,6 +183,10 @@ namespace Underrail.Campaign.Core
                 case "XJL": return $"run script {job.Get("XJL:J")}";
                 case "PCJ": return $"play cutscene {job.Get("PCJ:CWP")}";
                 case "SEJ": return $"spawn {job.Get("SEJ:BP")}";
+                case "HJ": return $"heal {job.Get("HJ:A")}";
+                case "CSFJ":
+                    var who = job.Get("CSFJ:I") is Guid g ? (entityName?.Invoke(g) ?? g.ToString()) : "them";
+                    return $"set {who}'s faction to {job.Get("CSFJ:TF")}";
                 case "SGV":
                 case "SGV2":
                     var tag = Data.TagOf(_game, job.GetType());

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The campaign runtime as an UnderRailWorks mod (CampaignRuntime). Built against an UnderRailWorks build, never the game:
+       dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>
+       (an installed game with Works, or Works' dist/UnderRailWorks). Not in the solution: it needs that folder.
+       Output: bin/<config>/CampaignRuntime/ (the DLL and mod.json), the folder to drop into the game's Mods folder. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>CampaignRuntime</AssemblyName>
+    <RootNamespace>Underrail.Campaign.Works</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <!-- AnyCPU: it runs in UnderRailWorks' 64-bit game on .NET 10 (the tools are x86 because they host the 32-bit game). -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\CampaignRuntime\</OutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="UnderRailWorks"><HintPath>$(WorksDir)\UnderRailWorks.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FNA"><HintPath>$(WorksDir)\FNA.dll</HintPath><Private>false</Private></Reference>
+    <!-- Harmony ships with UnderRailWorks: compiled against, never copied. -->
+    <PackageReference Include="Lib.Harmony" Version="2.4.3" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Underrail.Campaign.Core\Il.cs" Link="Shared\Il.cs" />
+    <Compile Include="..\Underrail.Campaign.Core\CampaignScripts.cs" Link="Shared\CampaignScripts.cs" />
+    <Compile Include="..\Underrail.Campaign.Runtime\*.cs" Link="Runtime\%(Filename)%(Extension)" />
+    <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckWorksDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(WorksDir)' == '' or !Exists('$(WorksDir)\UnderRailWorks.dll')" Text="Set WorksDir to a folder with UnderRailWorks.dll and FNA.dll (-p:WorksDir=...): an installed game with UnderRailWorks, or Works' dist/UnderRailWorks." />
+  </Target>
+</Project>

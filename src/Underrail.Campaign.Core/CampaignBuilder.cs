@@ -67,11 +67,23 @@ namespace Underrail.Campaign.Core
         public List<PackageIssue> Build(Dictionary<string, object> spec)
         {
             Directory.CreateDirectory(Path.Combine(_campaign, "data"));
-            Known(spec, "(top)", "campaign", "requires", "items", "quests", "stores", "npcs", "dialogs", "zones", "notes");
+            Known(spec, "(top)", "campaign", "requires", "icons", "items", "quests", "stores", "npcs", "dialogs", "zones", "notes");
             // The campaign's own items, then those of the campaigns it is built on, come before the game's everywhere.
             Core.Items.UseCampaigns(_game, new[] { _campaign }.Concat(_requires));
-            var items = List(spec, "items", "(top)");
-            for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
+            // Named icons first (items, buffs and abilities may name them).
+            foreach (var (ic, k) in List(spec, "icons", "(top)").Select((ic, k) => (ic, k)))
+            {
+                var iw = $"icons[{k}]";
+                Known(ic, iw, "name", "picture", "notes");
+                var name = Str(ic, "name", iw);
+                var picture = Str(ic, "picture", iw);
+                var file = Path.IsPathRooted(picture) ? picture : Path.Combine(BaseFolder ?? Directory.GetCurrentDirectory(), picture);
+                if (!File.Exists(file)) throw new BuildException(iw + ".picture", $"no picture '{file}'");
+                try { CampaignIcons.Add(_game, _campaign, name, file); }
+                catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(iw, ex.Message); }
+                _log($"icon {name}");
+            }
+            // Quests before items: an item's use (and every later dialog and trigger) names them by their name in the game (QuestRef).
             var quests = List(spec, "quests", "(top)");
             if (quests.Count > 0)
             {
@@ -85,6 +97,8 @@ namespace Underrail.Campaign.Core
                 CampaignQuests.Save(_campaign, list);
                 _log($"quests: {list.Count}");
             }
+            var items = List(spec, "items", "(top)");
+            for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
             var stores = List(spec, "stores", "(top)");
             for (int i = 0; i < stores.Count; i++) BuildStore(stores[i], $"stores[{i}]");
             var npcs = List(spec, "npcs", "(top)");
@@ -103,9 +117,15 @@ namespace Underrail.Campaign.Core
                 }
             }
             for (int i = 0; i < zones.Count; i++) BuildZone(zones[i], $"zones[{i}]");
+            // mod.json: what UnderRailWorks loads the campaign by (name, version, the campaigns it needs); an author's keys stay.
+            CampaignManifest.Ensure(_campaign, _requires, spec.TryGetValue("notes", out var notes) ? notes as string : null);
             var issues = new CampaignPackage(_game, _campaign, _requires).Check();
             return issues;
         }
+
+        /// <summary>A quest named in the description: the campaign's or a required campaign's by its plain name becomes its name in
+        /// the game (&lt;mod id lower-cased&gt;.&lt;name&gt;, as UnderRailWorks stores it and the campaign plugin registers it).</summary>
+        private string QuestRef(string name) => CampaignQuests.Resolve(new[] { _campaign }.Concat(_requires), name);
 
         // ================= Items =================
 
@@ -115,7 +135,7 @@ namespace Underrail.Campaign.Core
         {
             Known(o, w, "id", "like", "name", "description", "icon", "level", "value", "weight", "stack", "damage", "actionPoints", "critChance", "critDamage",
                 "strength", "range", "optimalRange", "precision", "burstShots", "burstPrecision", "magazine", "energyPerShot", "impactSpeed", "onHit",
-                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "notes");
+                "specialAttack", "spreadAngle", "resistances", "armorPenalty", "effects", "keepEffects", "abilities", "keepAbilities", "use", "loot", "ownAttacks", "notes");
             var id = Id(o, "id", w);
             var like = Item(Str(o, "like", w), w + ".like");
             ItemDefinition item;
@@ -190,6 +210,23 @@ namespace Underrail.Campaign.Core
             }
             catch (ArgumentException ex) { throw new BuildException(w, ex.Message); }
             if (o.ContainsKey("icon")) item.Icon = Icon(Str(o, "icon", w), id, w + ".icon");
+            if (o.ContainsKey("ownAttacks"))
+            {
+                if (!item.IsWeapon) throw new BuildException(w + ".ownAttacks", "ownAttacks is for weapons");
+                item.SetFlag(CampaignScripts.OwnAttacksOff, !Bool(o, "ownAttacks", w, true));
+            }
+            if (o.ContainsKey("loot"))
+            {
+                var loot = List(o, "loot", w).Select((l, k) =>
+                {
+                    var lw = $"{w}.loot[{k}]";
+                    Known(l, lw, "category", "weight", "levels", "notes");
+                    var levels = l.ContainsKey("levels") ? Pair(l["levels"], lw + ".levels") : (0, int.MaxValue);
+                    return new ItemLoot { Category = Choice(Str(l, "category", lw), ItemDefinition.LootCategories(_game), lw + ".category"), Weight = Math.Max(1, Int(l, "weight", lw, 3)),
+                        MinLevel = levels.Item1, MaxLevel = levels.Item2 };
+                }).ToList();
+                item.Loot = loot;
+            }
             if (o.ContainsKey("use"))
             {
                 if (o["use"] == null) item.Use = null;
@@ -285,6 +322,7 @@ namespace Underrail.Campaign.Core
                             ?? throw new BuildException(mw + ".look", $"no body '{look}' (the NPC studio's Look list; ctool characters <name> shows a character's body: power_suit is the Dreadnought, v_xpbl_aegispatroller_ags a jet ski rider)");
                     }
                     use.Parameters[CampaignScripts.Look] = look;
+                    use.Parameters[CampaignScripts.LookSprites] = look.Length > 0 ? new CharacterBodies(_game).SpriteComplex(look) : "";
                     use.Parameters[CampaignScripts.Icon] = m.ContainsKey("icon") ? StatusIcon(Str(m, "icon", mw), mw + ".icon") : item.Icon;
                     use.Parameters[CampaignScripts.Description] = Str(m, "description", mw, "");
                     use.Parameters[CampaignScripts.Fuel] = m.ContainsKey("fuel") ? Item(Str(m, "fuel", mw), mw + ".fuel").Code : "";
@@ -353,7 +391,7 @@ namespace Underrail.Campaign.Core
                 try { return CampaignItems.SaveIcon(_campaign, id, file); }
                 catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(w, $"can't make an icon of '{file}': {ex.Message}"); }
             }
-            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;   // the game's named icons: Helmet.Goggles.M:Nightvision
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text) || CampaignIcons.Read(_game, _campaign).ContainsKey(text)) return text;   // named icons: the game's (Helmet.Goggles.M:Nightvision), the campaign's
             var other = Item(text, w);
             var icon = ItemDefinition.Open(_game, Core.Items.DefinitionFile(_game, other.Path)).Icon;
             return icon;
@@ -362,7 +400,7 @@ namespace Underrail.Campaign.Core
         /// <summary>A status effect's icon: one of the game's named icons ("Status.DreadnoughtPiloting", "Sprint"), or an item's icon.</summary>
         private string StatusIcon(string text, string w)
         {
-            if (CampaignItems.NamedIcons(_game).ContainsKey(text)) return text;
+            if (CampaignItems.NamedIcons(_game).ContainsKey(text) || CampaignIcons.Read(_game, _campaign).ContainsKey(text)) return text;
             if (Pictures.Contains(Path.GetExtension(text).ToLowerInvariant()))
                 throw new BuildException(w, "a buff's icon is one of the game's named icons (Status.DreadnoughtPiloting, Sprint) or an item's (its name or path); pictures are for items' own icons");
             var other = Item(text, w);
@@ -582,9 +620,9 @@ namespace Underrail.Campaign.Core
                 return a["to"] is bool b ? _logic.SetVariable(path, b) : _logic.SetNumber(path, Int(a, "to", w, 0));
             }
             if (a.ContainsKey("add")) return _logic.AddToNumber(VarPath(Str(a, "add", w), w), Int(a, "value", w, 1));
-            if (a.ContainsKey("startQuest")) return _logic.StartQuest(Str(a, "startQuest", w));
-            if (a.ContainsKey("completeQuest")) return _logic.CompleteQuest(Str(a, "completeQuest", w));
-            if (a.ContainsKey("failQuest")) return _logic.FailQuest(Str(a, "failQuest", w));
+            if (a.ContainsKey("startQuest")) return _logic.StartQuest(QuestRef(Str(a, "startQuest", w)));
+            if (a.ContainsKey("completeQuest")) return _logic.CompleteQuest(QuestRef(Str(a, "completeQuest", w)));
+            if (a.ContainsKey("failQuest")) return _logic.FailQuest(QuestRef(Str(a, "failQuest", w)));
             if (a.ContainsKey("takeItem")) return _logic.TakeItem(Item(Str(a, "takeItem", w), w).Code, Int(a, "count", w, 1));
             if (a.ContainsKey("giveItem")) return _logic.GiveItem(Item(Str(a, "giveItem", w), w).Path, Int(a, "count", w, 1));
             if (a.ContainsKey("giveXp")) return _logic.GiveExperience(Int(a, "giveXp", w, 0));
@@ -593,6 +631,8 @@ namespace Underrail.Campaign.Core
             throw new BuildException(w, "a dialog action is one of: set/to, add/value, startQuest, completeQuest, failQuest, takeItem/count, giveItem/count, giveXp, trade, travel/waypoint");
         }
 
+        private List<string> _factions;
+
         private object TriggerJob(Dictionary<string, object> a, string w, Func<string, Guid?> npcIds)
         {
             if (a.ContainsKey("set"))
@@ -600,9 +640,17 @@ namespace Underrail.Campaign.Core
                 var path = VarPath(Str(a, "set", w), w);
                 return a["to"] is bool b ? _jobs.SetVariable(path, b) : _jobs.SetVariable(path, Int(a, "to", w, 0));
             }
-            if (a.ContainsKey("startQuest")) return _jobs.StartQuest(Str(a, "startQuest", w));
-            if (a.ContainsKey("completeQuest")) return _jobs.CompleteQuest(Str(a, "completeQuest", w));
-            if (a.ContainsKey("failQuest")) return _jobs.FailQuest(Str(a, "failQuest", w));
+            if (a.ContainsKey("heal")) return _jobs.Heal(Int(a, "heal", w, 0) is int h && h > 0 ? h : throw new BuildException(w + ".heal", "an amount of health above 0"));
+            if (a.ContainsKey("setFaction"))
+            {
+                var faction = Str(a, "setFaction", w);
+                var known = _factions ?? (_factions = new Characters(_game).Factions());
+                if (!known.Contains(faction, StringComparer.OrdinalIgnoreCase)) throw new BuildException(w + ".setFaction", $"no faction '{faction}' (ctool factions lists them)");
+                return _jobs.SetFaction(known.First(f => string.Equals(f, faction, StringComparison.OrdinalIgnoreCase)), a.ContainsKey("of") ? npcIds(Str(a, "of", w)) : null);
+            }
+            if (a.ContainsKey("startQuest")) return _jobs.StartQuest(QuestRef(Str(a, "startQuest", w)));
+            if (a.ContainsKey("completeQuest")) return _jobs.CompleteQuest(QuestRef(Str(a, "completeQuest", w)));
+            if (a.ContainsKey("failQuest")) return _jobs.FailQuest(QuestRef(Str(a, "failQuest", w)));
             if (a.ContainsKey("giveItem")) return _jobs.GiveItem(Item(Str(a, "giveItem", w), w).Path, Int(a, "count", w, 1));
             if (a.ContainsKey("travel")) return _jobs.TravelTo(Str(a, "travel", w), Str(a, "waypoint", w, "Start"));
             if (a.ContainsKey("startDialog"))
@@ -612,7 +660,7 @@ namespace Underrail.Campaign.Core
                 var npc = a.ContainsKey("with") ? npcIds(Str(a, "with", w)) : null;
                 return _jobs.StartDialog(Str(a, "startDialog", w), npc, npc == null ? Str(a, "speaker", w, _speaker) : null);
             }
-            throw new BuildException(w, "a trigger job is one of: set/to, startQuest, completeQuest, failQuest, giveItem/count, startDialog/with, travel/waypoint");
+            throw new BuildException(w, "a trigger job is one of: set/to, startQuest, completeQuest, failQuest, giveItem/count, startDialog/with, travel/waypoint, heal, setFaction/of");
         }
 
         // ================= Zones =================

@@ -99,7 +99,15 @@ namespace Underrail.Campaign.Core
                 {
                     if (CampaignQuests.Problem(q) is string p) Add(Severity.Error, questFile, p);
                     else if (gameQuests.ContainsKey(q.Name))
-                        Add(Severity.Warning, questFile, $"quest {q.Name} has the name of one of the game's quests: the campaign plugin replaces the game's, UnderRailWorks keeps it and refuses this one");
+                        Add(Severity.Warning, questFile, $"quest {q.Name} has the name of one of the game's quests: the campaign plugin replaces the game's; under UnderRailWorks your dialogs and triggers naming {q.Name} act on the game's quest (Works stores yours as <mod id>.{q.Name} and warns)");
+                }
+                // Under UnderRailWorks a plain quest name in game data means the mod quest with that id, the later campaign's when
+                // two define it: a campaign built on another must not reuse its quest ids.
+                foreach (var other in _requires)
+                {
+                    var theirs = new HashSet<string>(CampaignQuests.Load(other).Select(q => q.Name), StringComparer.OrdinalIgnoreCase);
+                    foreach (var q in CampaignQuests.Load(_campaign).Where(q => theirs.Contains(q.Name)))
+                        Add(Severity.Warning, questFile, $"quest {q.Name} is also a quest of {Path.GetFileName(other)}, which this campaign requires: under UnderRailWorks dialogs and triggers naming {q.Name} act on one of them only (the later in the load order); give it another name");
                 }
                 if (CampaignQuests.SourceOf(_campaign) == CampaignQuests.LegacyFileOf(_campaign))
                     Add(Severity.Warning, questFile, $"the old quest file: open the Quests window and save (or ctool build) to move them to {CampaignQuests.RelativeFile}, which UnderRailWorks reads too");

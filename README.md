@@ -54,7 +54,7 @@ The campaign scripts (items' buffs and mounts), weapon-bound abilities, campaign
 use them requires it in its `mod.json` (`ctool pack`, `build` and `manifest` add it, and take it out when no longer
 needed); its zip carries it (`Mods\CampaignRuntime`), and `Install.cmd` installs it on a Works game unless a newer one is
 there. The tools' installer keeps a copy for packaging (`works\CampaignRuntime`). Build it against a Works build:
-`dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>`; the
+`dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>` (an installed game's `UnderRailWorks` folder, or Works' `dist/UnderRailWorks/UnderRailWorks`); the
 output folder `bin/Release/CampaignRuntime` goes into the game's `Mods` folder. `ctool works-test <that Works folder>
 <CampaignRuntime.dll>` runs it on the game's code without starting the game. Not tested in the game under Works yet.
 

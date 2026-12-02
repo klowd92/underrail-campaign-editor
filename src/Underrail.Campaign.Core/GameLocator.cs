@@ -56,11 +56,15 @@ namespace Underrail.Campaign.Core
             return IndexOf(bytes, "UnderrailFix") < 0 && IndexOf(bytes, "UnderRailWorks") < 0;
         }
 
-        /// <summary>Whether UnderRailWorks is installed in the game folder: its runtime and its .NET 10 launcher. Since Works'
-        /// "Mod Installation Method" (Dec 2026) underrail.exe stays the original and start files start the launcher; Works
-        /// 0.0.1 put the launcher in place of underrail.exe and kept the original as underrail.exe.backup. Both have these two.</summary>
+        /// <summary>Whether UnderRailWorks is installed in the game folder, in any of its layouts: today all of Works in
+        /// &lt;game&gt;\UnderRailWorks and the start files (UnderRailWorks.Start.dll, underrail.exe.config, mscoree.dll) beside
+        /// underrail.exe, which stays the original; earlier, its runtime and launcher in the game folder itself (Works 0.0.1 also
+        /// put its launcher in place of underrail.exe and kept the original as underrail.exe.backup). Mods are in &lt;game&gt;\Mods
+        /// in all of them.</summary>
         public static bool HasWorks(string dir)
-            => !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, "UnderRailWorks.dll")) && File.Exists(Path.Combine(dir, "UnderRailLauncher.exe"));
+            => !string.IsNullOrWhiteSpace(dir) && (File.Exists(Path.Combine(dir, "UnderRailWorks", "UnderRailWorks.dll"))
+                || File.Exists(Path.Combine(dir, "UnderRailWorks.Start.dll"))
+                || File.Exists(Path.Combine(dir, "UnderRailWorks.dll")) && File.Exists(Path.Combine(dir, "UnderRailLauncher.exe")));
 
         private static int IndexOf(byte[] bytes, string ascii)
         {

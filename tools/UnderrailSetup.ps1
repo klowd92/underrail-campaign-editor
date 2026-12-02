@@ -38,11 +38,13 @@ function Find-UnderrailGame([string]$GameDir) {
     return $found
 }
 
-# UnderRailWorks is installed (its runtime and its launcher, in either of Works' layouts). Then a campaign is a Works mod
+# UnderRailWorks is installed (Works in <game>\UnderRailWorks with its start files; or, earlier, its runtime and launcher
+# in the game folder itself). Then a campaign is a Works mod
 # (Mods\<id>, by its mod.json) and BepInEx isn't used: the game starts Works itself (start files since Dec 2026; Works 0.0.1
 # replaced underrail.exe with its launcher), and the campaign plugin's BepInEx launcher has no part in that.
 function Test-Works([string]$game) {
-    (Test-Path (Join-Path $game 'UnderRailWorks.dll')) -and (Test-Path (Join-Path $game 'UnderRailLauncher.exe'))
+    (Test-Path (Join-Path $game 'UnderRailWorks\UnderRailWorks.dll')) -or (Test-Path (Join-Path $game 'UnderRailWorks.Start.dll')) -or
+        ((Test-Path (Join-Path $game 'UnderRailWorks.dll')) -and (Test-Path (Join-Path $game 'UnderRailLauncher.exe')))
 }
 
 # A campaign's UnderRailWorks mod id: its mod.json's "id", else the folder name.

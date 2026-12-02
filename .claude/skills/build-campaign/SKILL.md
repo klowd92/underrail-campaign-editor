@@ -49,6 +49,9 @@ description: Build an Underrail campaign (zones connected by exits, NPCs, creatu
 10. When they're happy: `ctool pack <campaign folder> <zip> [--requires ...]` and tell them where the zip is. Players unzip it
     and double-click `Install.cmd`: it finds the game (Steam or GOG), installs the bundled BepInEx if needed, sets
     `BepInEx.cfg` to start underrail.exe and copies the campaign in; they play with "Launch UnderRail (with campaigns)".
+    When the game has UnderRailWorks, `Install.cmd` copies the campaign into `Mods` instead (and CampaignRuntime, when its
+    items use buffs or mounts) and they start the game as usual.
 
-Never modify files under the game's `data` folder. Campaigns live in `<game>\Campaigns\<Name>`; existing campaigns (such as
+Never modify files under the game's `data` folder. Campaigns live in `<game>\Campaigns\<Name>` (`<game>\Mods\<Name>` when the
+game has UnderRailWorks: `ctool where` says so); existing campaigns (such as
 `Campaigns\Sample`) hold the person's own work: don't build into them or delete them unless asked.

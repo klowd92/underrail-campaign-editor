@@ -45,8 +45,9 @@ A campaign folder mirrors the game's data folder:
 **With UnderRailWorks** ([github.com/Rhiyo/UnderRailWorks](https://github.com/Rhiyo/UnderRailWorks): the game on 64-bit
 .NET 10 with a mod framework) a campaign is a Works mod instead: `<game>\Mods\<id>`, with a `mod.json` beside its `data`
 folder, loaded without BepInEx and switched on and off in the main menu's Mods screen. The installers notice Works and do
-that (no BepInEx, campaign loader or shortcut; Sample goes to `Mods\Sample`); the tools find the original game Works keeps
-as `underrail.exe.backup`, and default to campaigns in `Mods`. `ctool pack` and `ctool build` write the `mod.json` (`ctool
+that (no BepInEx, campaign loader or shortcut; Sample goes to `Mods\Sample`), and the tools default to campaigns in `Mods`.
+Works leaves `underrail.exe` as it is (it lives in `<game>\UnderRailWorks` and starts from start files beside the exe);
+with Works 0.0.1, which replaced the exe, the tools load the original it kept as `underrail.exe.backup`. `ctool pack` and `ctool build` write the `mod.json` (`ctool
 manifest <campaign>` on its own); quests are `content\quests.json` in Works' content-pack format, which both loaders read.
 The campaign scripts (items' buffs and mounts), weapon-bound abilities, campaign icons and campaign loot come from the
 **CampaignRuntime** Works mod (`src/Underrail.Campaign.Works`): the same code the BepInEx plugin runs
@@ -56,10 +57,17 @@ needed); its zip carries it (`Mods\CampaignRuntime`), and `Install.cmd` installs
 there. The tools' installer keeps a copy for packaging (`works\CampaignRuntime`). Build it against a Works build:
 `dotnet build src/Underrail.Campaign.Works -c Release -p:WorksDir=<folder with UnderRailWorks.dll and FNA.dll>` (an installed game's `UnderRailWorks` folder, or Works' `dist/UnderRailWorks/UnderRailWorks`); the
 output folder `bin/Release/CampaignRuntime` goes into the game's `Mods` folder. `ctool works-test <that Works folder>
-<CampaignRuntime.dll>` runs it on the game's code without starting the game. Not tested in the game under Works yet.
+<CampaignRuntime.dll>` runs it on the game's code without starting the game. It needs an UnderRailWorks with named
+scripts (`Scripts`, `Character.GameObject`: Works' main since December 2026; Works has no release with them yet). On an
+older Works it isn't loaded, and the Mods screen names the missing member (Works checks every member a mod uses before
+loading it). Tried in the game (Dec 2026, Windows, GOG): a stim's buff, a bike's mount, a flamer's weapon-bound flame,
+quests from `content\quests.json`. Not yet seen in the game: the flamer fired with the gun's animation and its icon in
+the Gear list (both changed after that test), refuelling and running out of fuel. Quest names: Works stores a campaign's
+quests as `<mod id lower-cased>.<id>` and resolves the plain names the editor writes in dialogs and triggers; a name
+that is also a game quest's, or a required campaign's, means only one of them there (the package check warns).
 
 Requires Windows and Underrail 1.3.x (Steam or GOG). The campaigns run under BepInEx 6 for .NET Framework (x86), the mod
-loader: the installer brings it (the official
+loader, or under UnderRailWorks when it is installed in the game (below, "With UnderRailWorks"). BepInEx: the installer brings it (the official
 [6.0.0-pre.2](https://github.com/BepInEx/BepInEx/releases/tag/v6.0.0-pre.2) build, LGPL-2.1, pinned with its SHA-256 in
 `tools/bepinex.txt`) and sets it up, so there is nothing to install by hand.
 
@@ -247,7 +255,7 @@ Start menu: **Underrail NPC Studio**. F1 has a tutorial.
   format (`{ "quests": [ { "id", "group", "xp", "oddityXp", "text" } ] }`, one quest per line, agents can write it too), which
   both the campaign plugin and UnderRailWorks read; campaigns from before keep `data\Quests\quests.json` until the next save.
   The loader adds them to the game's quest list when the game starts (a campaign quest named like a game quest replaces it
-  under the plugin; UnderRailWorks keeps the game's, and the package check warns). Dialog actions and trigger jobs start, complete (gives the experience) and fail them; quest
+  under the plugin; under UnderRailWorks dialogs and triggers naming it act on the game's quest; the package check warns). Dialog actions and trigger jobs start, complete (gives the experience) and fail them; quest
   pickers list the campaign's quests first, then the game's 279. Progress within a quest: variables.
 
 ## Building a campaign from a description (AI agents)

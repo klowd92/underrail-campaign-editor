@@ -41,7 +41,8 @@ ctool zones [filter] [--light]                        zones (with waypoints when
 ctool factions | ctool names                          factions; skills, attributes, genders, facings, comparisons, loot categories
 ctool check <campaign folder> [--requires <folder>]   the zone check alone (also notes containers, usable objects and talking NPCs walls
                                                       hide); pass the campaigns it builds on, or exits into their zones show as errors
-ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players (with BepInEx and Install.cmd: players run it)
+ctool pack <campaign folder> <out.zip> [--requires <folder>]   the zip for players (with BepInEx and Install.cmd: players run it;
+                                                                 under UnderRailWorks Install.cmd puts it in Mods, with CampaignRuntime when needed)
 ctool import <campaign folder> <manifest.json>        new art (ART-GUIDE.md)
 ```
 
@@ -350,6 +351,10 @@ impact speeds and on-hit effect names: `ctool hit-effects`. Items have codes `<c
 ```
 Start, complete and fail them with actions. A quest has no steps: track progress with variables, and say what changed in
 dialogs. The journal heading (`group`) is usually the place.
+Names: prefix them with your campaign (`ex_`), and never reuse a game quest's name (`ctool` and the package check list
+the game's) or one of a campaign you require. Under UnderRailWorks a campaign's quest is stored as
+`<campaign id lower-cased>.<name>` and the plain names in your dialogs and triggers are resolved to it; a name that is
+also a game quest's, or a required campaign's, acts on only one of them there.
 
 ### stores
 
@@ -415,6 +420,9 @@ verified in the game yet):
 
 Only with the person's go-ahead: it starts the game and drives the real mouse and keyboard.
 1. Install the campaign: build into `<game>\Campaigns\<Name>` (or unzip the package anywhere and run its `Install.cmd`).
+   With UnderRailWorks in the game (`ctool where` says so): `<game>\Mods\<Name>`, start the game as usual (no BepInEx
+   launcher), and read Works' log in `<game>\UnderRailWorks` instead of BepInEx's (CampaignRuntime's lines start
+   `mods: CampaignRuntime:`; it must be in `Mods\CampaignRuntime` when the campaign's items use buffs or mounts).
 2. **Back up** `Documents\My Games\Underrail\Saves\autosave` and `autosave (previous)`: the game autosaves on every zone change.
 3. Start `<game>\BepInEx.NET.Framework.Launcher.exe`. The screen must be awake ("Unable to create the graphics device" in
    `BepInEx\LogOutput.log` means it isn't). The log lists `Patched ...` (11 lines) and `Loading ...` for your files.

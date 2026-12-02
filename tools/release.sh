@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 VERSION="${1:?usage: tools/release.sh <version>}"
 grep -q "<Version>$VERSION</Version>" Directory.Build.props || { echo "Directory.Build.props doesn't say $VERSION" >&2; exit 1; }
 grep -q "\"Underrail Campaign\", \"$VERSION\"" src/Underrail.Campaign.Plugin/Plugin.cs || { echo "the plugin's [BepInPlugin] doesn't say $VERSION" >&2; exit 1; }
+grep -q "\"version\": \"$VERSION\"" src/Underrail.Campaign.Works/mod.json || { echo "CampaignRuntime's mod.json doesn't say $VERSION" >&2; exit 1; }
 WORKS_DIR="${WORKS_DIR:?set WORKS_DIR to a Windows folder with UnderRailWorks.dll and FNA.dll (the CampaignRuntime mod is built against it)}"
 DOTNET="/mnt/c/Program Files/dotnet/dotnet.exe"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w tools/get-bepinex.ps1)"

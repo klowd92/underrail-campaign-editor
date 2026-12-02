@@ -19,6 +19,8 @@ namespace Underrail.Campaign.Works
     ///   (data\icons\campaign.iconset) and campaign items in random loot: Harmony patches, the same code the BepInEx plugin
     ///   runs (src/Underrail.Campaign.Runtime), each target found by serialization tag and signature, never by scrambled name.
     /// Campaigns are the loaded mods with a data folder, in Works' load order (the last wins, as for Works' data overlay).
+    /// Needs an UnderRailWorks with Scripts, ScriptCall and Character.GameObject (its main since December 2026): an older one
+    /// refuses to load this mod and names the missing member on its Mods screen (Works checks every member a mod uses).
     /// </summary>
     public sealed class CampaignRuntimeMod : WorksMod
     {

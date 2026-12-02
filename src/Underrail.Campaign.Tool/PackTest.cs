@@ -68,12 +68,18 @@ namespace Underrail.Campaign.Tool
             File.WriteAllText(manifestFile, goodManifest.Replace($"\"id\": \"{CampaignManifest.IdFrom(package.Name)}\"", "\"id\": \"two words\""));
             Check(package.Check().Any(i => i.Severity == Severity.Error && i.File == CampaignManifest.FileName && i.Message.Contains("two words")), "found: a mod.json id UnderRailWorks would refuse");
             File.WriteAllText(manifestFile, goodManifest);
+            // The "works" the editor wrote before Dec 2026 (the API number 0.9) is a minimum to today's Works: replaced.
+            File.WriteAllText(manifestFile, goodManifest.Replace($"\"works\": \"{CampaignManifest.WorksVersion}\"", "\"works\": \"0.9\""));
+            CampaignManifest.Ensure(campaign, new[] { sampleCampaign });
+            Check((string)CampaignManifest.Read(campaign)["works"] == CampaignManifest.WorksVersion && !CampaignManifest.Problems(campaign).Any(),
+                $"mod.json: an old \"works\": \"0.9\" becomes {CampaignManifest.WorksVersion} (a minimum UnderRailWorks version), which the check accepts");
+            File.WriteAllText(manifestFile, goodManifest);
 
             // A campaign whose items need CampaignRuntime (here: campaign icons) carries it for UnderRailWorks players.
             var fakeRuntime = campaign + "_runtime";
             Directory.CreateDirectory(fakeRuntime);
             File.WriteAllText(Path.Combine(fakeRuntime, "CampaignRuntime.dll"), "test");
-            File.WriteAllText(Path.Combine(fakeRuntime, "mod.json"), "{ \"id\": \"CampaignRuntime\", \"version\": \"1.1.0\", \"works\": \"0.9\" }");
+            File.WriteAllText(Path.Combine(fakeRuntime, "mod.json"), "{ \"id\": \"CampaignRuntime\", \"version\": \"1.1.0\", \"works\": \"0.0.1-dev\" }");
             var iconset = Path.Combine(campaign, @"data\icons\campaign.iconset");
             Directory.CreateDirectory(Path.GetDirectoryName(iconset));
             File.WriteAllText(iconset, "test");

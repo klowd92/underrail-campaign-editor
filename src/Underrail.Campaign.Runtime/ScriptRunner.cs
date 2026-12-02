@@ -30,7 +30,7 @@ namespace Underrail.Campaign.Runtime
                 var creature = _links.CreatureOf(entity);
                 var character = _links.CharacterOf(creature);
                 if (character == null) { Host.Warn($"{name}: no character to act on"); return; }
-                switch (name)
+                switch (CampaignScripts.Canonical(name))
                 {
                     case CampaignScripts.Buff: Buff(character, args); break;
                     case CampaignScripts.RemoveBuff: RemoveBuff(character, Text(args, CampaignScripts.Code)); break;
@@ -53,7 +53,7 @@ namespace Underrail.Campaign.Runtime
                 var character = _links.CharacterOf(creature);
                 if (character == null) { Host.Warn($"{name}: no character to act on"); return; }
                 var args = new Dictionary<string, object> { ["StatusEffect"] = statusEffect };
-                switch (name)
+                switch (CampaignScripts.Canonical(name))
                 {
                     case CampaignScripts.MountExpired: MountExpired(character, creature, args); break;
                     case CampaignScripts.MountRemoved: MountRemoved(character, creature, args); break;

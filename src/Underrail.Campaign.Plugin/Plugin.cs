@@ -170,11 +170,14 @@ namespace Underrail.Campaign.Plugin
                 var make = quest.GetConstructor(new[] { typeof(string), typeof(string), typeof(int), typeof(int), typeof(string) });
                 foreach (var q in QuestFile.All(CampaignPlugin.Overlay))
                 {
-                    var key = q.Name.ToLowerInvariant();
-                    var replaces = dictionary.Contains(key);
-                    // The game's constructor: (group, name, classic experience, oddity experience, text).
-                    dictionary[key] = make.Invoke(new object[] { q.Group, q.Name, q.ClassicXp, q.OddityXp, q.Journal });
-                    CampaignPlugin.Logger.LogInfo($"Quest {q.Name} from {q.File}{(replaces ? " (replaces the game's)" : "")}");
+                    // Its name in the game (<mod id>.<name>, as UnderRailWorks stores it), and its plain name for campaigns made before
+                    // Dec 2026, unless that is a game quest's or an earlier campaign's (then data naming it acts on that one, as under
+                    // Works). The game's constructor: (group, name, classic experience, oddity experience, text).
+                    dictionary[q.FullName.ToLowerInvariant()] = make.Invoke(new object[] { q.Group, q.FullName, q.ClassicXp, q.OddityXp, q.Journal });
+                    var plain = q.Name.ToLowerInvariant();
+                    var aliased = !dictionary.Contains(plain);
+                    if (aliased) dictionary[plain] = make.Invoke(new object[] { q.Group, q.Name, q.ClassicXp, q.OddityXp, q.Journal });
+                    CampaignPlugin.Logger.LogInfo($"Quest {q.FullName}{(aliased ? $" (and {q.Name})" : $" ({q.Name} is another quest's: data naming it acts on that one)")} from {q.File}");
                 }
             }
             catch (Exception ex)
@@ -195,7 +198,8 @@ namespace Underrail.Campaign.Plugin
                 int count = 0;
                 foreach (var q in QuestFile.All(CampaignPlugin.Overlay))
                 {
-                    texts[q.Name.ToLowerInvariant()] = q.Journal;
+                    texts[q.FullName.ToLowerInvariant()] = q.Journal;
+                    if (!texts.ContainsKey(q.Name.ToLowerInvariant())) texts[q.Name.ToLowerInvariant()] = q.Journal;     // the plain name's (not a game quest's text)
                     count++;
                 }
                 if (count > 0) CampaignPlugin.Logger.LogInfo($"Added {count} campaign quest journal texts");

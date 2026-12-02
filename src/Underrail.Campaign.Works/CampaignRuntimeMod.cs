@@ -37,14 +37,15 @@ namespace Underrail.Campaign.Works
             catch (Exception ex) { Log.Error("can't find what the campaign scripts need in this game version: " + ex.GetBaseException().Message); return; }
             _harmony = new Harmony("CampaignRuntime");
             CampaignRuntime.Install(links, _harmony, host);
-            foreach (var name in CampaignScripts.All)
+            // The current names and the old ones (Campaign.Buff...) of campaigns made before Dec 2026, each run as its current name.
+            foreach (var name in CampaignScripts.Registered)
             {
-                var n = name;
-                Scripts.Add(this, n, call => ScriptRunner.Run(call.Initiator?.GameObject, call.Target?.GameObject,
+                var n = CampaignScripts.Canonical(name);
+                Scripts.Add(this, name, call => ScriptRunner.Run(call.Initiator?.GameObject, call.Target?.GameObject,
                     call.Args as Dictionary<string, object> ?? new Dictionary<string, object>(call.Args), n));
             }
             // The campaigns themselves are read later, on first use (Works lists the mods' data folders after every mod's Load).
-            Log.Info("campaign scripts: " + string.Join(", ", CampaignScripts.All));
+            Log.Info("campaign scripts: " + string.Join(", ", CampaignScripts.All) + " (and the old names " + string.Join(", ", CampaignScripts.Legacy) + ")");
         }
 
         // The game's assembly: the one with its serializer (a real name: DeserializeFromBinaryFileCompressed).

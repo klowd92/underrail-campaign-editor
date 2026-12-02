@@ -8,7 +8,8 @@ namespace Underrail.Campaign.Plugin
     /// too), or from an older campaign's data\Quests\quests.json; read by the tools' own reader (Core's QuestFiles.cs).</summary>
     internal sealed class QuestFile
     {
-        public string Name, Group, Journal, File;
+        /// <summary>Name: as the quest file has it ("find_crate"); FullName: its name in the game ("mycampaign.find_crate").</summary>
+        public string Name, FullName, Group, Journal, File;
         public int ClassicXp, OddityXp;
 
         /// <summary>Every campaign's quests, in campaign order; a broken file is logged and skipped.</summary>
@@ -22,7 +23,7 @@ namespace Underrail.Campaign.Plugin
                 try
                 {
                     foreach (var q in CampaignQuests.Load(campaign))
-                        result.Add(new QuestFile { Name = q.Name, Group = q.Group, Journal = q.Journal, ClassicXp = q.ClassicXp, OddityXp = q.OddityXp, File = file });
+                        result.Add(new QuestFile { Name = q.Name, FullName = CampaignQuests.GameName(campaign, q.Name), Group = q.Group, Journal = q.Journal, ClassicXp = q.ClassicXp, OddityXp = q.OddityXp, File = file });
                 }
                 catch (Exception ex)
                 {

@@ -62,9 +62,19 @@ scripts (`Scripts`, `Character.GameObject`: Works' main since December 2026; Wor
 older Works it isn't loaded, and the Mods screen names the missing member (Works checks every member a mod uses before
 loading it). Tried in the game (Dec 2026, Windows, GOG): a stim's buff, a bike's mount, a flamer's weapon-bound flame,
 quests from `content\quests.json`. Not yet seen in the game: the flamer fired with the gun's animation and its icon in
-the Gear list (both changed after that test), refuelling and running out of fuel. Quest names: Works stores a campaign's
-quests as `<mod id lower-cased>.<id>` and resolves the plain names the editor writes in dialogs and triggers; a name
-that is also a game quest's, or a required campaign's, means only one of them there (the package check warns).
+the Gear list (both changed after that test), refuelling and running out of fuel.
+
+Names, as Works' maintainer asks (Dec 2026):
+- **Quests:** a campaign's quest is `<mod id lower-cased>.<name>` in the game (`example.ex_rathounds`), under Works and
+  the campaign plugin alike, and the editor writes that in dialogs, triggers and item uses (the pickers and `ctool build`
+  do). The case matters: the game completes and fails a quest by its exact name. Campaigns made before keep working with
+  plain names (both loaders also know a quest by its plain name, unless a game quest has it); the zone and package
+  checks note them. The mod id is mod.json's `"id"`, else the folder's name: renaming either after writing dialogs
+  changes the names (the checks then report unknown quests; rebuild or pick them again).
+- **Scripts:** `CampaignRuntime.Buff`, `.RemoveBuff`, `.Mount` (named after the mod, as Works asks); the old
+  `Campaign.Buff`... still run the same scripts.
+- **`"works"` in mod.json:** `0.0.1-dev`, the lowest Works a campaign needs (an older `"0.9"`, the API number the editor
+  wrote before, is replaced on the next pack or build).
 
 Requires Windows and Underrail 1.3.x (Steam or GOG). The campaigns run under BepInEx 6 for .NET Framework (x86), the mod
 loader, or under UnderRailWorks when it is installed in the game (below, "With UnderRailWorks"). BepInEx: the installer brings it (the official

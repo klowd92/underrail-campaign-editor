@@ -116,6 +116,37 @@ namespace Underrail.Campaign.Core
             }
         }
 
+        /// <summary>
+        /// A campaign quest's name in the game: &lt;mod id lower-cased&gt;.&lt;quest name&gt; ("mycampaign.find_crate"). UnderRailWorks
+        /// stores a campaign's quests so, and its maintainer asks campaigns' own data (dialogs, triggers, usable objects, items)
+        /// to name them so: the case matters, as the game completes and fails a quest by its exact name. The campaign plugin
+        /// registers the same name. Plain names ("find_crate", campaigns made before Dec 2026) still work in both loaders,
+        /// except where one is also a game quest's.
+        /// </summary>
+        public static string GameName(string campaignFolder, string questName) => ModIdOf(campaignFolder).ToLowerInvariant() + "." + questName;
+
+        /// <summary>A campaign's mod id, as UnderRailWorks knows it: mod.json's "id", else one made from the folder name (what
+        /// ctool pack and build write into mod.json when there is none).</summary>
+        public static string ModIdOf(string campaignFolder)
+        {
+            try
+            {
+                var file = Path.Combine(campaignFolder, "mod.json");
+                if (File.Exists(file) && new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file)) is Dictionary<string, object> m
+                    && m.TryGetValue("id", out var id) && id is string s && s.Trim().Length > 0)
+                    return s.Trim();
+            }
+            catch (Exception) { }
+            return IdFrom(Path.GetFileName(Path.GetFullPath(campaignFolder).TrimEnd('\\', '/')));
+        }
+
+        /// <summary>A valid UnderRailWorks mod id from a name: letters, digits, '.', '_' and '-' (others dropped).</summary>
+        public static string IdFrom(string name)
+        {
+            var id = new string((name ?? "").Where(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' || c == '_' || c == '-').ToArray());
+            return id.Length > 0 ? id : "Campaign";
+        }
+
         /// <summary>What is wrong with a quest, or null.</summary>
         public static string Problem(Quest q)
         {

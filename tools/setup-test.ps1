@@ -92,7 +92,7 @@ Check ((Test-Path "$old\BepInEx.NET.Framework.Launcher.exe") -and $msg -match 'n
 # here gets a CampaignRuntime (as a zip of a campaign whose items need it carries one).
 New-Item -ItemType Directory -Force (Join-Path $package 'Mods\CampaignRuntime') | Out-Null
 Set-Content (Join-Path $package 'Mods\CampaignRuntime\CampaignRuntime.dll') 'runtime 1.1.0'
-Set-Content (Join-Path $package 'Mods\CampaignRuntime\mod.json') '{ "id": "CampaignRuntime", "version": "1.1.0", "works": "0.9" }'
+Set-Content (Join-Path $package 'Mods\CampaignRuntime\mod.json') '{ "id": "CampaignRuntime", "version": "1.1.0", "works": "0.0.1-dev" }'
 $works = New-Game 'works'      # Works' layout: <game>\UnderRailWorks and the start files beside the original underrail.exe
 New-Item -ItemType Directory "$works\UnderRailWorks" | Out-Null
 Set-Content "$works\UnderRailWorks\UnderRailWorks.dll" 'works'; Set-Content "$works\UnderRailWorks.Start.dll" 'start file'; Set-Content "$works\underrail.exe.config" 'start file'
@@ -109,9 +109,9 @@ Copy-Item -Recurse $package $older
 Remove-Item (Join-Path $older "Campaigns\$campaign\mod.json")
 $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $older 'install\install-campaign.ps1') -GameDir $works 2>&1 | Out-String
 $made = Get-Content -Raw "$works\Mods\$campaign\mod.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
-Check ($LASTEXITCODE -eq 0 -and $made.id -eq ($campaign -replace '[^A-Za-z0-9._-]', '') -and $made.works -eq '0.9' -and $made.version -eq '1.0.0') 'Works: an older zip without mod.json gets a minimal one'
+Check ($LASTEXITCODE -eq 0 -and $made.id -eq ($campaign -replace '[^A-Za-z0-9._-]', '') -and $made.works -eq '0.0.1-dev' -and $made.version -eq '1.0.0') 'Works: an older zip without mod.json gets a minimal one'
 Check ((Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 1.1.0') 'Works: the bundled CampaignRuntime installed into Mods\CampaignRuntime'
-Set-Content "$works\Mods\CampaignRuntime\mod.json" '{ "id": "CampaignRuntime", "version": "9.0.0", "works": "0.9" }'
+Set-Content "$works\Mods\CampaignRuntime\mod.json" '{ "id": "CampaignRuntime", "version": "9.0.0", "works": "0.0.1-dev" }'
 Set-Content "$works\Mods\CampaignRuntime\CampaignRuntime.dll" 'runtime 9.0.0'
 $r = Run $works
 Check ($r.Code -eq 0 -and (Get-Content -Raw "$works\Mods\CampaignRuntime\CampaignRuntime.dll").Trim() -eq 'runtime 9.0.0' -and $r.Out -match 'newer') 'Works: a newer installed CampaignRuntime is kept'

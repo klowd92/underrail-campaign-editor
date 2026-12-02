@@ -47,8 +47,13 @@ namespace Underrail.Campaign.Core
     public static class CampaignManifest
     {
         public const string FileName = "mod.json";
-        /// <summary>The UnderRailWorks API version campaigns are made for (Works' WorksApi.Major.Minor).</summary>
-        public const string WorksVersion = "0.9";
+        /// <summary>mod.json's "works": the lowest UnderRailWorks a campaign needs (Works' versions: 0.0.1, 0.0.2... with "-dev"
+        /// before a release). Works' maintainer: "0.0.1-dev" is a minimum, so campaigns keep working on every later Works; raise
+        /// it only when the editor starts using a newer Works feature.</summary>
+        public const string WorksVersion = "0.0.1-dev";
+        /// <summary>What the editor wrote before Dec 2026 (Works' API number then): read by today's Works as "needs Works 0.9 or
+        /// later", so <see cref="Ensure"/> replaces it.</summary>
+        private const string OldWorksVersion = "0.9";
         private static readonly string[] Order = { "id", "name", "version", "author", "works", "description", "requires" };
         /// <summary>The UnderRailWorks mod that runs the campaign scripts (src/Underrail.Campaign.Works).</summary>
         public const string RuntimeMod = "CampaignRuntime";
@@ -64,7 +69,7 @@ namespace Underrail.Campaign.Core
             if (File.Exists(Path.Combine(data, @"icons\campaign.iconset"))) return true;
             var items = Path.Combine(data, @"Rules\Items");
             if (!Directory.Exists(items)) return false;
-            var markers = new[] { CampaignScripts.Prefix, "CampaignLoot", CampaignScripts.OwnAttacksOff }.Select(Encoding.UTF8.GetBytes).ToList();
+            var markers = new[] { CampaignScripts.Prefix, CampaignScripts.LegacyPrefix, "CampaignLoot", CampaignScripts.OwnAttacksOff }.Select(Encoding.UTF8.GetBytes).ToList();
             foreach (var file in Directory.GetFiles(items, "*.item", SearchOption.AllDirectories))
             {
                 byte[] bytes;
@@ -105,19 +110,10 @@ namespace Underrail.Campaign.Core
         }
 
         /// <summary>The campaign's mod id: mod.json's "id", else one made from the folder name.</summary>
-        public static string Id(string campaign)
-        {
-            try { if (Read(campaign).TryGetValue("id", out var id) && id is string s && s.Trim().Length > 0) return s.Trim(); }
-            catch (Exception) { }
-            return IdFrom(Path.GetFileName(Path.GetFullPath(campaign).TrimEnd('\\', '/')));
-        }
+        public static string Id(string campaign) => CampaignQuests.ModIdOf(campaign);
 
         /// <summary>A valid Works mod id from a name: letters, digits, '.', '_' and '-' (others dropped).</summary>
-        public static string IdFrom(string name)
-        {
-            var id = new string((name ?? "").Where(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' || c == '_' || c == '-').ToArray());
-            return id.Length > 0 ? id : "Campaign";
-        }
+        public static string IdFrom(string name) => CampaignQuests.IdFrom(name);
 
         /// <summary>What is wrong with the campaign's mod.json (nothing when it has none: packaging writes it).</summary>
         public static List<string> Problems(string campaign)
@@ -131,8 +127,9 @@ namespace Underrail.Campaign.Core
             var id = Str("id");
             if (string.IsNullOrWhiteSpace(id)) problems.Add("has no \"id\"");
             else if (!Regex.IsMatch(id, @"^[A-Za-z0-9._-]+$")) problems.Add($"id \"{id}\": letters, digits, '.', '_' and '-' only (UnderRailWorks refuses the mod)");
+            // A version like 1.2.0, with an optional suffix after '-' or '+' (Works ignores it: "0.0.1-dev").
             foreach (var k in new[] { "version", "works" })
-                if (Str(k) != null && !Regex.IsMatch(Str(k), @"^\d+(\.\d+){0,3}$")) problems.Add($"{k} \"{Str(k)}\" isn't a version like 1.2.0");
+                if (Str(k) != null && !Regex.IsMatch(Str(k), @"^\d+(\.\d+){0,3}([-+][0-9A-Za-z.-]+)?$")) problems.Add($"{k} \"{Str(k)}\" isn't a version like 1.2.0");
             if (m.TryGetValue("requires", out var r) && r != null && !(r is object[])) problems.Add("\"requires\" must be a list [ ... ]");
             return problems;
         }
@@ -151,6 +148,7 @@ namespace Underrail.Campaign.Core
             Default("name", folder);
             Default("version", "1.0.0");
             Default("works", WorksVersion);
+            if (m["works"] is string w && w.Trim() == OldWorksVersion) m["works"] = WorksVersion;     // the old API number, now a minimum
             Default("description", string.IsNullOrWhiteSpace(description) ? "A campaign for UnderRail, made with the UnderRail campaign editor." : description.Trim());
             var list = (m.TryGetValue("requires", out var r) && r is object[] old ? old.Select(o => Convert.ToString(o, CultureInfo.InvariantCulture)) : Enumerable.Empty<string>()).ToList();
             // "Other", "Other >= 1.2", "Other@1.2": the id is the part before a space, '@' or '>'.

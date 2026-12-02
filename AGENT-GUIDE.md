@@ -352,9 +352,10 @@ impact speeds and on-hit effect names: `ctool hit-effects`. Items have codes `<c
 Start, complete and fail them with actions. A quest has no steps: track progress with variables, and say what changed in
 dialogs. The journal heading (`group`) is usually the place.
 Names: prefix them with your campaign (`ex_`), and never reuse a game quest's name (`ctool` and the package check list
-the game's) or one of a campaign you require. Under UnderRailWorks a campaign's quest is stored as
-`<campaign id lower-cased>.<name>` and the plain names in your dialogs and triggers are resolved to it; a name that is
-also a game quest's, or a required campaign's, acts on only one of them there.
+the game's) or one of a campaign you require. In the description name quests plainly (`"startQuest": "ex_rathounds"`):
+`ctool build` writes them into dialogs, triggers and items as the game knows them, `<campaign id lower-cased>.<name>`
+(`example.ex_rathounds`), which both loaders register. Don't rename the campaign folder (or mod.json's `id`) after
+building: the names would no longer match (rebuild).
 
 ### stores
 

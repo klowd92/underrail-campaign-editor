@@ -83,8 +83,7 @@ namespace Underrail.Campaign.Core
                 catch (Exception ex) when (!(ex is BuildException)) { throw new BuildException(iw, ex.Message); }
                 _log($"icon {name}");
             }
-            var items = List(spec, "items", "(top)");
-            for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
+            // Quests before items: an item's use (and every later dialog and trigger) names them by their name in the game (QuestRef).
             var quests = List(spec, "quests", "(top)");
             if (quests.Count > 0)
             {
@@ -98,6 +97,8 @@ namespace Underrail.Campaign.Core
                 CampaignQuests.Save(_campaign, list);
                 _log($"quests: {list.Count}");
             }
+            var items = List(spec, "items", "(top)");
+            for (int i = 0; i < items.Count; i++) BuildItem(items[i], $"items[{i}]");
             var stores = List(spec, "stores", "(top)");
             for (int i = 0; i < stores.Count; i++) BuildStore(stores[i], $"stores[{i}]");
             var npcs = List(spec, "npcs", "(top)");
@@ -121,6 +122,10 @@ namespace Underrail.Campaign.Core
             var issues = new CampaignPackage(_game, _campaign, _requires).Check();
             return issues;
         }
+
+        /// <summary>A quest named in the description: the campaign's or a required campaign's by its plain name becomes its name in
+        /// the game (&lt;mod id lower-cased&gt;.&lt;name&gt;, as UnderRailWorks stores it and the campaign plugin registers it).</summary>
+        private string QuestRef(string name) => CampaignQuests.Resolve(new[] { _campaign }.Concat(_requires), name);
 
         // ================= Items =================
 
@@ -615,9 +620,9 @@ namespace Underrail.Campaign.Core
                 return a["to"] is bool b ? _logic.SetVariable(path, b) : _logic.SetNumber(path, Int(a, "to", w, 0));
             }
             if (a.ContainsKey("add")) return _logic.AddToNumber(VarPath(Str(a, "add", w), w), Int(a, "value", w, 1));
-            if (a.ContainsKey("startQuest")) return _logic.StartQuest(Str(a, "startQuest", w));
-            if (a.ContainsKey("completeQuest")) return _logic.CompleteQuest(Str(a, "completeQuest", w));
-            if (a.ContainsKey("failQuest")) return _logic.FailQuest(Str(a, "failQuest", w));
+            if (a.ContainsKey("startQuest")) return _logic.StartQuest(QuestRef(Str(a, "startQuest", w)));
+            if (a.ContainsKey("completeQuest")) return _logic.CompleteQuest(QuestRef(Str(a, "completeQuest", w)));
+            if (a.ContainsKey("failQuest")) return _logic.FailQuest(QuestRef(Str(a, "failQuest", w)));
             if (a.ContainsKey("takeItem")) return _logic.TakeItem(Item(Str(a, "takeItem", w), w).Code, Int(a, "count", w, 1));
             if (a.ContainsKey("giveItem")) return _logic.GiveItem(Item(Str(a, "giveItem", w), w).Path, Int(a, "count", w, 1));
             if (a.ContainsKey("giveXp")) return _logic.GiveExperience(Int(a, "giveXp", w, 0));
@@ -643,9 +648,9 @@ namespace Underrail.Campaign.Core
                 if (!known.Contains(faction, StringComparer.OrdinalIgnoreCase)) throw new BuildException(w + ".setFaction", $"no faction '{faction}' (ctool factions lists them)");
                 return _jobs.SetFaction(known.First(f => string.Equals(f, faction, StringComparison.OrdinalIgnoreCase)), a.ContainsKey("of") ? npcIds(Str(a, "of", w)) : null);
             }
-            if (a.ContainsKey("startQuest")) return _jobs.StartQuest(Str(a, "startQuest", w));
-            if (a.ContainsKey("completeQuest")) return _jobs.CompleteQuest(Str(a, "completeQuest", w));
-            if (a.ContainsKey("failQuest")) return _jobs.FailQuest(Str(a, "failQuest", w));
+            if (a.ContainsKey("startQuest")) return _jobs.StartQuest(QuestRef(Str(a, "startQuest", w)));
+            if (a.ContainsKey("completeQuest")) return _jobs.CompleteQuest(QuestRef(Str(a, "completeQuest", w)));
+            if (a.ContainsKey("failQuest")) return _jobs.FailQuest(QuestRef(Str(a, "failQuest", w)));
             if (a.ContainsKey("giveItem")) return _jobs.GiveItem(Item(Str(a, "giveItem", w), w).Path, Int(a, "count", w, 1));
             if (a.ContainsKey("travel")) return _jobs.TravelTo(Str(a, "travel", w), Str(a, "waypoint", w, "Start"));
             if (a.ContainsKey("startDialog"))

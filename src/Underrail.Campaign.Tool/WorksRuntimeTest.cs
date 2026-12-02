@@ -57,7 +57,8 @@ namespace Underrail.Campaign.Tool
 
             var links = new ScriptLinks(game.Assembly, game.TypeForTag);
             var lookup = links.ScriptLookup;
-            Check(CampaignScripts.All.All(n => lookup.Invoke(null, new object[] { n }) != null), "the game's own lookup finds every campaign script");
+            Check(CampaignScripts.All.All(n => lookup.Invoke(null, new object[] { n }) != null), "the game's own lookup finds every campaign script: " + string.Join(", ", CampaignScripts.All));
+            Check(CampaignScripts.Legacy.All(n => lookup.Invoke(null, new object[] { n }) != null), "and the old names campaigns made before Dec 2026 use: " + string.Join(", ", CampaignScripts.Legacy));
             var scripts = works.GetType("UnderRailWorks.Scripts", true);
             Check((string)scripts.GetMethod("AddedBy").Invoke(null, new object[] { CampaignScripts.Buff }) == "CampaignRuntime", "UnderRailWorks lists them as CampaignRuntime's");
 
@@ -78,21 +79,25 @@ namespace Underrail.Campaign.Tool
             var buff = new Dictionary<string, object> { [CampaignScripts.Code] = "works_test", [CampaignScripts.Name] = "Test buff", [CampaignScripts.Minutes] = 5, [CampaignScripts.Toggle] = true };
             Run(CampaignScripts.Buff, buff);
             var on = links.Buffs(character, "works_test");
-            Check(on.Count == 1 && (string)links.CodeField.GetValue(on[0]) == CampaignScripts.BuffCode("works_test"), "Campaign.Buff: the NPC has the buff");
+            Check(on.Count == 1 && (string)links.CodeField.GetValue(on[0]) == CampaignScripts.BuffCode("works_test"), CampaignScripts.Buff + ": the NPC has the buff");
             Run(CampaignScripts.Buff, buff);
-            Check(links.Buffs(character, "works_test").Count == 0, "Campaign.Buff again (toggle): off");
+            Check(links.Buffs(character, "works_test").Count == 0, CampaignScripts.Buff + " again (toggle): off");
             Run(CampaignScripts.Buff, buff);
             Run(CampaignScripts.RemoveBuff, new Dictionary<string, object> { [CampaignScripts.Code] = "works_test" });
-            Check(links.Buffs(character, "works_test").Count == 0, "Campaign.RemoveBuff: off");
+            Check(links.Buffs(character, "works_test").Count == 0, CampaignScripts.RemoveBuff + ": off");
+            Run(CampaignScripts.LegacyPrefix + "Buff", buff);
+            Check(links.Buffs(character, "works_test").Count == 1, "the old name " + CampaignScripts.LegacyPrefix + "Buff runs the same script (on)");
+            Run(CampaignScripts.LegacyPrefix + "RemoveBuff", new Dictionary<string, object> { [CampaignScripts.Code] = "works_test" });
+            Check(links.Buffs(character, "works_test").Count == 0, "the old name " + CampaignScripts.LegacyPrefix + "RemoveBuff takes it off");
 
             var ride = new Dictionary<string, object> { [CampaignScripts.Code] = "works_bike", [CampaignScripts.Name] = "Riding", [CampaignScripts.Look] = "" };
             Run(CampaignScripts.Mount, ride);
             var riding = links.Buffs(character, "works_bike");
             Check(riding.Count == 1 && (string)links.StatusEffect.GetProperty("ExpiredAction").GetValue(riding[0], null) == CampaignScripts.MountExpired
                 && (string)links.StatusEffect.GetProperty("RemovedAction").GetValue(riding[0], null) == CampaignScripts.MountRemoved,
-                "Campaign.Mount: riding; the ride's expiry and removal are the campaign's actions");
+                CampaignScripts.Mount + ": riding; the ride's expiry and removal are the campaign's actions");
             Run(CampaignScripts.Mount, ride);
-            Check(links.Buffs(character, "works_bike").Count == 0, "Campaign.Mount again: dismounted");
+            Check(links.Buffs(character, "works_bike").Count == 0, CampaignScripts.Mount + " again: dismounted");
         }
 
         private static bool LogLine(MethodBase __originalMethod, string __0) { Console.WriteLine($"     works {__originalMethod.Name}: {__0}"); return false; }

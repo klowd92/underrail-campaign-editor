@@ -106,7 +106,7 @@ namespace Underrail.Campaign.Runtime
         /// game's own action types are looked up as before.</summary>
         internal static bool RunStatusAction(object __instance, string __0, object __1)
         {
-            if (string.IsNullOrEmpty(__0) || !__0.StartsWith(CampaignScripts.Prefix, StringComparison.Ordinal)) return true;
+            if (string.IsNullOrEmpty(__0) || !CampaignScripts.IsCampaignScript(__0)) return true;
             ScriptRunner.RunStatusAction(__instance, __0, __1);
             return false;
         }

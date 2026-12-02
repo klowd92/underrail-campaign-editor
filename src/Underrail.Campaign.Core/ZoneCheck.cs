@@ -318,6 +318,8 @@ namespace Underrail.Campaign.Core
                         var tag = Data.TagOf(game, job.GetType());
                         if (tag != "SQJ0" && tag != "CQJ0" && tag != "FQJ0") continue;
                         var quest = job.Get(tag + ":QN") as string;
+                        if (CampaignQuests.IsPlainName(campaignFolder, quest))
+                            problems.Add(new Problem { Severity = Severity.Info, Area = index, Subject = trigger, Tile = (p.X, p.Y), Message = $"Trigger '{name}' names the campaign's quest by its plain name '{quest}'; {CampaignQuests.GameName(campaignFolder, quest)} is safer (UnderRailWorks: a plain name that is also a game quest's acts on the game's). Pick it again to change it." });
                         if (!CampaignQuests.Exists(game, campaignFolder, quest))
                             problems.Add(new Problem { Severity = Severity.Error, Area = index, Subject = trigger, Tile = (p.X, p.Y), Message = $"Trigger '{name}' uses quest '{quest}', which doesn't exist (add it in the Quests window)." });
                     }

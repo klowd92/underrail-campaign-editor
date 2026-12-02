@@ -18,22 +18,36 @@ namespace Underrail.Campaign.Core
     /// </summary>
     public static class CampaignScripts
     {
-        public const string Prefix = "Campaign.";
+        /// <summary>The scripts' names start with the mod's id (UnderRailWorks' rule for named scripts). Campaigns made before
+        /// Dec 2026 name them with <see cref="LegacyPrefix"/> ("Campaign.Buff"): both loaders add those names too.</summary>
+        public const string Prefix = "CampaignRuntime.";
+        public const string LegacyPrefix = "Campaign.";
         /// <summary>A status effect (the game's generic food effect, F09) with the given static effects: for minutes, or until
         /// removed (0). Toggle: using it again removes it.</summary>
-        public const string Buff = "Campaign.Buff";
-        public const string RemoveBuff = "Campaign.RemoveBuff";
+        public const string Buff = "CampaignRuntime.Buff";
+        public const string RemoveBuff = "CampaignRuntime.RemoveBuff";
         /// <summary>Mount (or, when riding, dismount): the look becomes another body, a riding buff applies; one fuel item buys
         /// some minutes of riding, then the next is used up, and without fuel the rider gets off.</summary>
-        public const string Mount = "Campaign.Mount";
+        public const string Mount = "CampaignRuntime.Mount";
         /// <summary>The riding buff's expiry action: refuel or dismount. (A status effect's actions run through the creature
         /// aspect's private void (string, status effect, context), which looks up action types, not scripts: the plugin patches it
-        /// so names starting with Campaign. run here.)</summary>
-        public const string MountExpired = "Campaign.MountExpired";
+        /// so names starting with the prefix run here.)</summary>
+        public const string MountExpired = "CampaignRuntime.MountExpired";
         /// <summary>The riding buff's removal action: the old look back.</summary>
-        public const string MountRemoved = "Campaign.MountRemoved";
+        public const string MountRemoved = "CampaignRuntime.MountRemoved";
 
         public static readonly string[] All = { Buff, RemoveBuff, Mount, MountExpired, MountRemoved };
+        /// <summary>The names campaigns made before Dec 2026 use (Campaign.Buff...), each the same script as its new name.</summary>
+        public static readonly string[] Legacy = All.Select(n => LegacyPrefix + n.Substring(Prefix.Length)).ToArray();
+        /// <summary>Every name the loaders add: the current ones and the old ones.</summary>
+        public static readonly string[] Registered = All.Concat(Legacy).ToArray();
+        /// <summary>A script name as the current one (Campaign.Buff → CampaignRuntime.Buff); others as they are.</summary>
+        public static string Canonical(string name)
+            => name != null && name.StartsWith(LegacyPrefix, StringComparison.Ordinal) && !name.StartsWith(Prefix, StringComparison.Ordinal)
+                ? Prefix + name.Substring(LegacyPrefix.Length) : name;
+        /// <summary>Whether a name is one of the campaign scripts, by either prefix.</summary>
+        public static bool IsCampaignScript(string name)
+            => name != null && (name.StartsWith(Prefix, StringComparison.Ordinal) || name.StartsWith(LegacyPrefix, StringComparison.Ordinal));
 
         // Parameters (the usage job's property collection; effects as effect0, effect1, ...: game effect objects).
         public const string Name = "name", Code = "code", Icon = "icon", Minutes = "minutes", Description = "description", Toggle = "toggle",

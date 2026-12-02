@@ -62,7 +62,7 @@ function Add-CampaignManifest([string]$campaign) {
     if (Test-Path $manifest) { return }
     $name = Split-Path -Leaf $campaign
     $id = ($name -replace '[^A-Za-z0-9._-]', ''); if (-not $id) { $id = 'Campaign' }
-    $json = "{`r`n  ""id"": ""$id"",`r`n  ""name"": ""$name"",`r`n  ""version"": ""1.0.0"",`r`n  ""works"": ""0.9"",`r`n  ""description"": ""A campaign for UnderRail, made with the UnderRail campaign editor.""`r`n}`r`n"
+    $json = "{`r`n  ""id"": ""$id"",`r`n  ""name"": ""$name"",`r`n  ""version"": ""1.0.0"",`r`n  ""works"": ""0.0.1-dev"",`r`n  ""description"": ""A campaign for UnderRail, made with the UnderRail campaign editor.""`r`n}`r`n"
     [IO.File]::WriteAllText($manifest, $json, (New-Object Text.UTF8Encoding $false))
 }
 

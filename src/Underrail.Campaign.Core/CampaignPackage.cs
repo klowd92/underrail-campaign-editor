@@ -154,6 +154,8 @@ namespace Underrail.Campaign.Core
                     var tag = doc.Logic.TagOf(a);
                     if ((tag == "SQA" || tag == "C33" || tag == "C34") && !new[] { _campaign }.Concat(_requires).Any(c => CampaignQuests.Exists(_game, c, a.Get(tag + ":QN") as string)))
                         Add(Severity.Error, Rel(f), $"{doc.Logic.Describe(a)}: no such quest (add it in the Quests window)");
+                    else if ((tag == "SQA" || tag == "C33" || tag == "C34") && a.Get(tag + ":QN") is string plainQuest && CampaignQuests.IsPlainName(_campaign, plainQuest))
+                        Add(Severity.Info, Rel(f), $"{doc.Logic.Describe(a)}: names the campaign's quest by its plain name; {CampaignQuests.GameName(_campaign, plainQuest)} is safer (UnderRailWorks' advice: a plain name that is also a game quest's acts on the game's). Pick it again in the dialog editor to change it");
                     if (tag == "ZTA" && !zoneNames.Contains(a.Get("ZTA:D")?.Get("LR:LI") as string ?? ""))
                         Add(Severity.Error, Rel(f), $"{doc.Logic.Describe(a)}: no such zone");
                 }

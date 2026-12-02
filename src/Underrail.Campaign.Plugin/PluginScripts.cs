@@ -30,8 +30,8 @@ namespace Underrail.Campaign.Plugin
             {
                 __originalMethod.Invoke(null, new object[] { CampaignScripts.Prefix + "init" });
                 var table = (IDictionary)_links.ScriptTable.GetValue(null);
-                foreach (var name in CampaignScripts.All) table[name] = MakeDelegate(name);
-                CampaignPlugin.Logger.LogInfo($"Campaign scripts: {string.Join(", ", CampaignScripts.All)}");
+                foreach (var name in CampaignScripts.Registered) table[name] = MakeDelegate(CampaignScripts.Canonical(name));
+                CampaignPlugin.Logger.LogInfo($"Campaign scripts: {string.Join(", ", CampaignScripts.All)} (and the old names {string.Join(", ", CampaignScripts.Legacy)})");
             }
             catch (Exception ex)
             {

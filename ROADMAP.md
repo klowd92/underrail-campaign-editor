@@ -32,6 +32,12 @@ In the game, still to see (with the person at the PC; CLAUDE.md: In-game tests):
 - Owned and locked doors; a lock opened with its key; electronic locks; an opening job's variable read back in a dialog.
   (Verified 2026-11-01: theft, lockpicking, contents, random loot, guarded areas, patrols, hatches, clickable objects with
   travel (`ZTJ`) and give-item jobs.)
+- Under UnderRailWorks (`examples/works-lab-campaign.json`, `go wl_lab` in the console; Works 0.0.1-dev.23, Windows,
+  GOG, 2026-12-03). Verified: the campaign and CampaignRuntime load (Mods screen), the quest by its full name
+  (`workslab.wl_quest`), the stim's `CampaignRuntime.Buff`, the flamer fired with the gun's animation. Still to see: the
+  bike key (`CampaignRuntime.Mount`: the borrowed look, refuelling every 2 minutes, getting off when the fuel runs out),
+  the flamer's icon in the Gear list, a campaign from before Dec 2026 (plain quest names, `Campaign.*` scripts) under
+  Works, and a save made in a campaign zone loading back with Works.
 
 Features, roughly by value (for building proper maps first):
 1. ✅ **Seeing through crowded maps** (2026-11-02): Show (floors, ground things, walls, objects, creatures), Walls (V: solid,

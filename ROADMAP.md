@@ -70,6 +70,10 @@ Features, roughly by value (for building proper maps first):
       `Mount` with a borrowed look, fuel and riding effects); ScriptLinks shared by the plugin and `ctool bindings`.
     - Next: the in-game test zone (bat, flamers, goggles, a stim, a bike key with fuel, a radio; save and reload while
       riding); then real bike art (`.mux` import) and more scripts (heal, teleport, summon) as campaigns need them.
+    - Flamer ammo (the person, Dec 2026, after the in-game test): a flamer made `like` the M60 takes the M60's 7.62 mm
+      rounds. Give it its own fuel: a fuel item of the base weapon's caliber is data (but 7.62 rounds still fit), a new
+      ammo type only flamers take is code (a CampaignRuntime building block, research first: how the game ties a
+      weapon to its ammo).
 
 For sharing: a release zip (`README.txt` for people, `install.ps1` at the top, the guides, the example, the skill;
 `files\` holds the tools, the plugin and BepInEx: `tools/release.sh`); published on GitHub (klowd92/underrail-campaign-editor). Not starting a new game inside a campaign: not needed (the person, 2026-10-31).

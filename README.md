@@ -61,8 +61,9 @@ output folder `bin/Release/CampaignRuntime` goes into the game's `Mods` folder. 
 scripts (`Scripts`, `Character.GameObject`: Works' main since December 2026; Works has no release with them yet). On an
 older Works it isn't loaded, and the Mods screen names the missing member (Works checks every member a mod uses before
 loading it). Tried in the game (Dec 2026, Windows, GOG): a stim's buff, a bike's mount, a flamer's weapon-bound flame,
-quests from `content\quests.json`. Not yet seen in the game: the flamer fired with the gun's animation and its icon in
-the Gear list (both changed after that test), refuelling and running out of fuel.
+quests from `content\quests.json`; on Works 0.0.1-dev.23 with the new names (`CampaignRuntime.Buff`,
+`workslab.wl_quest`): the buff, the quest, and the flamer fired with the gun's animation (the weapon in hand, not the
+hands). Not yet seen in the game: the flamer's icon in the Gear list, refuelling and running out of fuel.
 
 Names, as Works' maintainer asks (Dec 2026):
 - **Quests:** a campaign's quest is `<mod id lower-cased>.<name>` in the game (`example.ex_rathounds`), under Works and
